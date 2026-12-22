@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  start:
+    name: Start flow (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The form ships here; the files it writes come from the template's
+      # setup/apply.py. Test against the template's main, which is what
+      # /astack:start creates a repo from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Cavalry-Collective/astack-template-base
+          path: astack-template-base
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: PyYAML for the template's apply.py
+        run: python3 -m pip install --quiet pyyaml
+      - name: Serve, answer, apply and render
+        env:
+          TEMPLATE: astack-template-base
+        run: node plugins/astack/skills/start/tests/start.mjs
+
+  manifests:
+    name: Manifests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+      # Unpinned on purpose: this job has to run the validator a marketplace
+      # reviewer would run today, and there is no lockfile to pin it against.
+      # --ignore-scripts keeps every transitive dependency's lifecycle script
+      # from running; the CLI does not work without its own postinstall, so
+      # that one is run explicitly and is the only script that executes.
+      - name: Install Claude Code
+        run: | # zizmor: ignore[adhoc-packages]
+          npm install --global --ignore-scripts @anthropic-ai/claude-code
+          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+      # The community-marketplace review pipeline runs this same check on every
+      # submission, so a warning here is a warning a reviewer would see.
+      - name: Validate the marketplace
+        run: claude plugin validate . --strict
+      - name: Validate the plugin
+        run: claude plugin validate ./plugins/astack --strict
+      # The path a user takes. CLAUDE_CONFIG_DIR points it at a throwaway
+      # directory so the local marketplace entry is never written to a real one,
+      # where it would shadow the published agent-stack. The source must
+      # be ./ and not .
+      - name: Rehearse the install
+        run: |
+          SANDBOX=$(mktemp -d)
+          export CLAUDE_CONFIG_DIR="$SANDBOX/.claude"
+          claude plugin marketplace add ./
+          claude plugin install astack@agent-stack
+          claude plugin details astack
+          rm -rf "$SANDBOX"
+      # Both hosts read a version out of their own manifest, so they can drift
+      # apart silently and ship the same commit under two version numbers.
+      - name: Host manifests declare the same version
+        run: |
+          node -e '
+            const { readFileSync } = require("node:fs")
+            const version = file => JSON.parse(readFileSync(file, "utf8")).version
+            const claude = version("plugins/astack/.claude-plugin/plugin.json")
+            const codex = version("plugins/astack/.codex-plugin/plugin.json")
+            if (claude !== codex) {
+              console.error(`Claude manifest says ${claude}, Codex manifest says ${codex}.`)
+              process.exit(1)
+            }
+            console.log(`Both host manifests declare ${claude}.`)
+          '
+
+  version:
+    name: Plugin changes ship a version
+    # Only a pull request has a base to compare against. A push to main has
+    # already been through this.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # The check reads the manifest at the base of the branch, which a shallow
+      # clone does not have.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare against the base of the branch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .github/scripts/check-version.mjs

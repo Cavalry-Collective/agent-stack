@@ -1,0 +1,1917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up an agent · Agent Stack</title>
+<!-- The shell (tokens, top bar, buttons, cards, stepper, side panel) is copied from the
+     vstack Start page so both setup forms look the same. Page styles follow it. -->
+<style>
+/* vstack:shell tokens */
+/* One palette for every vstack page. Roles, not colours: a page asks for
+   --surface, not for white, so light and dark are the same stylesheet.
+
+   The values come from `design/tokens.css`, which owns the palette. They are
+   copied rather than imported because a page has to work opened off disk and
+   inlined into an Artifact under a CSP that blocks every external request —
+   nothing here may be fetched. `tests/design-tokens.mjs` fails when the two
+   files disagree, so the copy cannot drift quietly.
+
+   Page-specific hues (the story map's phase bands, the board's new/have/touch,
+   the spec's priorities) stay in the page, below this block — they mean
+   something only there. Everything here is shared, and is the reason a board
+   and a spec look like the same product.
+
+   Three states, in this order: the OS preference, then an explicit choice.
+   `data-theme` absent means auto.
+
+   The type scale is the guide's; the families are not. Space Grotesk and Inter
+   would each be an external request, so every page reads in the system stack. */
+:root{
+  --paper:#efecf4; --surface:#ffffff; --surface-2:#f6f4f8;
+  --ink:#171320; --ink-2:#453f52; --ink-3:#665e72;
+  --line:#e6e2ec; --line-2:#cfc9d8;
+  --brand:#e02b20; --brand-soft:#fff1f0; --brand-line:#ffb3ad;
+  --ok:#0b8157; --ok-soft:#e9f9f2;
+  --shadow:0 1px 2px rgba(23,19,32,.08);
+  --shadow-pop:0 1px 2px rgba(23,19,32,.08),0 4px 16px rgba(23,19,32,.12);
+  --window-shadow:0 4px 16px rgba(23,19,32,.12),0 16px 48px rgba(23,19,32,.22);
+  --radius:8px;
+  --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#0e0c13; --surface:#171320; --surface-2:#1e1a28;
+  --ink:#f3f1f7; --ink-2:#bdb7c8; --ink-3:#8d86a0;
+  --line:#2a2534; --line-2:#372f45;
+  --brand:#ff6b60; --brand-soft:rgba(255,107,96,.14); --brand-line:rgba(255,107,96,.38);
+  --ok:#2fb89b; --ok-soft:rgba(47,184,155,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+  --shadow-pop:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.5);
+  --window-shadow:0 4px 16px rgba(0,0,0,.5),0 16px 48px rgba(0,0,0,.6);
+  color-scheme:dark;
+}}
+:root[data-theme=light]{
+  --paper:#efecf4; --surface:#ffffff; --surface-2:#f6f4f8;
+  --ink:#171320; --ink-2:#453f52; --ink-3:#665e72;
+  --line:#e6e2ec; --line-2:#cfc9d8;
+  --brand:#e02b20; --brand-soft:#fff1f0; --brand-line:#ffb3ad;
+  --ok:#0b8157; --ok-soft:#e9f9f2;
+  --shadow:0 1px 2px rgba(23,19,32,.08);
+  --shadow-pop:0 1px 2px rgba(23,19,32,.08),0 4px 16px rgba(23,19,32,.12);
+  --window-shadow:0 4px 16px rgba(23,19,32,.12),0 16px 48px rgba(23,19,32,.22);
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --paper:#0e0c13; --surface:#171320; --surface-2:#1e1a28;
+  --ink:#f3f1f7; --ink-2:#bdb7c8; --ink-3:#8d86a0;
+  --line:#2a2534; --line-2:#372f45;
+  --brand:#ff6b60; --brand-soft:rgba(255,107,96,.14); --brand-line:rgba(255,107,96,.38);
+  --ok:#2fb89b; --ok-soft:rgba(47,184,155,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+  --shadow-pop:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.5);
+  --window-shadow:0 4px 16px rgba(0,0,0,.5),0 16px 48px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+/* /vstack:shell tokens */
+  :root{ --keep:#10876e; --cut:#71737c; }   /* what a pack does: kept or cut */
+  @media (prefers-color-scheme:dark){:root{ --keep:#2fb89b; --cut:#8b8e97; }}
+  :root[data-theme="light"]{--keep:#10876e;--cut:#71737c}
+  :root[data-theme="dark"]{--keep:#2fb89b;--cut:#8b8e97}
+
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--paper);color:var(--ink);
+    font:13px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+  :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* vstack:shell css */
+/* The chrome every vstack page wears: the top bar and the controls that sit in
+   it. Page layout stays in the page — some of these are app shells that fill
+   the viewport, some are documents that scroll — but the bar, the buttons and
+   the segmented controls are the same object everywhere. */
+/* The shell hides its own controls with `hidden` — the link dot when there is
+   no link, the primary action on a page that doesn't send. A class that sets
+   `display` outranks the browser's default [hidden] rule, and .btn/.linkdot
+   both do, so state this here rather than trusting each page's reset. */
+[hidden]{display:none!important}
+/* Above anything the page floats at its edges. The bar makes a stacking context,
+   so a menu opening out of it can never rise past a sibling with a higher
+   z-index — which is how the comments handle came to sit on top of the settings
+   menu. Raising the bar raises everything it opens. */
+/* The bar sets its own type rather than inheriting the page's body size, so it
+   reads the same in every tool. :where keeps the button rule at element
+   specificity, so any class in the bar still sizes its own text. */
+.vs-topbar{display:flex;align-items:center;gap:10px;padding:0 12px;height:46px;
+  background:var(--surface);border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:50;font:400 13px/1.45 var(--font)}
+:where(.vs-topbar) button{font:inherit}
+.vs-topbar .brand{display:flex;align-items:center;gap:8px;min-width:0}
+.vslink{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:inherit}
+.vsmark{width:15px;height:15px;flex:none;color:var(--ink)}
+.vslink:hover .vsmark{opacity:.8}
+/* Visual Stack and the tool's name, beside the mark. */
+.brand b{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;max-width:280px}
+.brand .eyebrow{font:600 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-3);white-space:nowrap}
+.spacer{flex:1}
+.sep{width:1px;height:20px;background:var(--line);flex:none}
+
+/* Says the tool itself is unfinished — not that something is running. A page
+   still being built should admit it in the chrome, not in a footnote. */
+.wip{flex:none;font:700 9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  color:#b0761a;background:color-mix(in srgb,#b0761a 12%,transparent);
+  border:1px solid color-mix(in srgb,#b0761a 34%,transparent);
+  border-radius:999px;padding:4px 8px;white-space:nowrap}
+@media (prefers-color-scheme:dark){.wip{color:#d29a3f;background:color-mix(in srgb,#d29a3f 14%,transparent);
+  border-color:color-mix(in srgb,#d29a3f 34%,transparent)}}
+:root[data-theme=dark] .wip{color:#d29a3f;background:color-mix(in srgb,#d29a3f 14%,transparent);
+  border-color:color-mix(in srgb,#d29a3f 34%,transparent)}
+:root[data-theme=light] .wip{color:#b0761a;background:color-mix(in srgb,#b0761a 12%,transparent);
+  border-color:color-mix(in srgb,#b0761a 34%,transparent)}
+
+/* A switch is on or off. A segmented control is a choice between alternatives —
+   using one to mean the other is why "Highlight new" read as two buttons. */
+.switch{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 9px;
+  border:1px solid var(--line-2);border-radius:7px;background:var(--surface);color:var(--ink-2);
+  font:inherit;font-weight:550;white-space:nowrap;cursor:pointer;flex:none}
+.switch:hover{background:var(--surface-2);color:var(--ink)}
+.switch .track{width:26px;height:15px;border-radius:999px;background:var(--line-2);
+  position:relative;flex:none;transition:background .14s}
+.switch .knob{position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;
+  background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .14s}
+/* On is the same "this one is selected" the segmented control uses. The brand
+   red is the primary action — a view option wearing it read as the thing to
+   press; solid black read like one too. */
+.switch[aria-checked=true]{color:var(--ink);border-color:var(--line-2)}
+/* The same near-black the segmented controls use when selected — on is on,
+   whichever control is saying it. */
+.switch[aria-checked=true] .track{background:var(--ink-2)}
+.switch[aria-checked=true] .knob{transform:translateX(11px)}
+
+/* buttons — one shape, three sizes of intent */
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:7px;
+  border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-weight:550;
+  white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.primary[disabled]{opacity:.45;cursor:default;filter:none;pointer-events:none}
+.btn[disabled]{opacity:.45;cursor:default;pointer-events:none}
+.btn.sm{height:25px;padding:0 9px;font-size:11.5px}
+
+/* A primary action with a ▾ beside it. The workspace and the story map both
+   have one and they were built twice; same markup, same metrics, here. */
+.split{display:inline-flex;position:relative;flex:none}
+.split > .btn:first-child{border-radius:7px 0 0 7px}
+.split > .caret{border-radius:0 7px 7px 0;width:28px;padding:0 8px;justify-content:center;
+  border-left:1px solid color-mix(in srgb,#fff 28%,transparent)}
+/* With nothing to send, both halves rest neutral. The ▾ still opens its menu, so
+   it cannot fade, and a red half beside a faded one reads as broken. */
+.split:has(> .btn.primary[disabled]) > .btn.primary{background:var(--surface);border-color:var(--line-2);
+  color:var(--ink-2);opacity:1}
+.split > .btn.primary[disabled]{color:var(--ink-3)}
+
+/* segmented control — modes, sizes, language, theme */
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:7px;overflow:hidden;
+  background:var(--surface);flex:none}
+.seg button{height:30px;padding:0 12px;font-weight:550;color:var(--ink-2);display:inline-flex;
+  align-items:center;gap:6px;border:0;border-right:1px solid var(--line-2);background:none;
+  cursor:pointer;font:inherit;font-weight:550}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--surface-2)}
+/* Selected is near-black rather than black: dark enough to find at a glance,
+   one step off the ink the page's own words are set in, so the bar never
+   out-blacks the content. --ink-2 flips with the theme, so in dark mode this is
+   the same step down from white. */
+.seg button[aria-pressed=true]{background:var(--ink-2);color:var(--surface);font-weight:650}
+.seg.sm button{height:25px;padding:0 9px;font-size:11.5px}
+#langSwitch button,#themeSwitch button{padding:0 9px;font-size:11.5px;font-weight:600}
+#themeSwitch button{padding:0 8px}
+#themeSwitch svg{width:13px;height:13px;display:block}
+
+/* ── settings: how you like the page, out of the way ── */
+.cogwrap{position:relative;flex:none}
+.cog{width:30px;height:30px;border:1px solid var(--line-2);border-radius:7px;background:var(--surface);
+  color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+.cog:hover,.cog[aria-expanded=true]{background:var(--surface-2);color:var(--ink)}
+.cog svg{width:15px;height:15px;display:block}
+.cogmenu{position:absolute;top:36px;right:0;z-index:60;background:var(--surface);
+  border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow-pop);padding:9px;
+  display:grid;gap:9px;min-width:210px}
+.cogmenu[hidden]{display:none}
+.cogmenu .row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.cogmenu .lbl{font-size:12px;color:var(--ink-2);white-space:nowrap}
+.cogmenu .about{align-items:flex-start}
+.cogmenu .abouts{display:grid;gap:3px;justify-items:end}
+.cogmenu .abouts .one{display:flex;gap:8px;align-items:baseline}
+/* An author `display` beats the UA rule for [hidden], so every row that is
+   hidden from script needs its own. A page that never hears a server version
+   showed "server —" for good without this. */
+.cogmenu .abouts .one[hidden]{display:none}
+.cogmenu .abouts em{font-style:normal;font-size:10.5px;letter-spacing:.03em;color:var(--ink-3)}
+.cogmenu .abouts b{font:600 11px/1.3 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.cogmenu .stale{font-size:11px;line-height:1.4;color:var(--brand);justify-content:flex-start}
+.cogmenu .stale[hidden]{display:none}
+.cogmenu .about[hidden]{display:none}
+
+/* the live link, stated rather than implied */
+.linkdot{display:inline-flex;align-items:center;gap:6px;font:600 10.5px/1 var(--mono);
+  letter-spacing:.03em;color:var(--ink-3);white-space:nowrap}
+.linkdot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink-3);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--ink-3) 18%,transparent)}
+.linkdot.on{color:var(--ok)}
+.linkdot.on::before{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
+/* Up, but nobody is waiting to read what you send. Amber rather than green,
+   because the page works and the round will not — the same distinction the
+   WIP tag makes. */
+.linkdot.idle{color:#b0761a}
+.linkdot.idle::before{background:#b0761a;box-shadow:0 0 0 3px color-mix(in srgb,#b0761a 22%,transparent)}
+@media (prefers-color-scheme:dark){.linkdot.idle{color:#d29a3f}
+  .linkdot.idle::before{background:#d29a3f;box-shadow:0 0 0 3px color-mix(in srgb,#d29a3f 22%,transparent)}}
+:root[data-theme=dark] .linkdot.idle{color:#d29a3f}
+:root[data-theme=dark] .linkdot.idle::before{background:#d29a3f;
+  box-shadow:0 0 0 3px color-mix(in srgb,#d29a3f 22%,transparent)}
+
+/* floating banners — the page talking back, never blocking the work.
+   z-index above every panel and menu (comments panel 40–46, dropdowns 60–70):
+   a snackbar that slides under other chrome reads as clipped. Full-screen
+   overlays (z 200+) still cover it. */
+.banner{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:80;display:none;
+  align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:10px;box-shadow:var(--shadow-pop);
+  font-size:12.5px;white-space:nowrap;max-width:calc(100% - 24px)}
+.banner.on{display:flex}
+.banner.dark{background:var(--ink);color:var(--surface)}
+.banner.dark .btn{background:color-mix(in srgb,var(--surface) 16%,transparent);
+  border-color:transparent;color:var(--surface)}
+.banner.dark .btn:hover{background:color-mix(in srgb,var(--surface) 28%,transparent)}
+.banner.good{background:var(--ok-soft);border:1px solid var(--ok);color:var(--ink)}
+.banner.good .tick{color:var(--ok);font-weight:700}
+
+/* the toast — VSShell.toast(); one element, appended on first use */
+/* It is a popover, so the browser's own [popover] rules apply first: inset,
+   margin and border are theirs to set and ours to put back. */
+.vs-toast{position:fixed;inset:auto;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;
+  background:var(--ink);color:var(--surface);border:0;margin:0;padding:8px 14px;border-radius:8px;
+  font-size:12.5px;box-shadow:var(--shadow-pop);opacity:0;pointer-events:none;transition:opacity .25s}
+.vs-toast.on{opacity:1}
+
+/* ── "there is a newer one" ──
+   One line under the bar, in the workmanlike amber the WIP tag uses: it is
+   information, not an alarm, and it goes away for good on ×. */
+/* The bar and the notice as one block, because that is what a page's layout
+   sized the row for: on its own, the notice would claim the content row of a
+   `grid-template-rows:auto 1fr` shell and stretch down the window. Only ever
+   built when there is a notice to put in it.
+   It carries the bar's sticky, not just its place in the flow — a sticky child
+   sticks within its containing block, so a shrink-wrapped wrapper would scroll
+   the bar away with the notice on any page that is a document rather than an
+   app shell. */
+.vs-chrome{flex:none;min-width:0;position:sticky;top:0;z-index:50}
+.vs-update{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:7px 12px;font-size:12px;color:var(--ink-2);
+  background:color-mix(in srgb,#b0761a 8%,var(--surface));
+  border-bottom:1px solid color-mix(in srgb,#b0761a 26%,transparent)}
+.vs-update .v{font:500 9.5px/1 var(--mono);letter-spacing:.06em;color:#8a5c06;
+  background:color-mix(in srgb,#b0761a 16%,transparent);border-radius:999px;padding:4px 7px;flex:none}
+.vs-update .t{flex:1;min-width:0}
+/* Both buttons are one height and centre their own contents. Left to padding
+   and line-height they came out different sizes, and the × — which sits on the
+   maths axis, not the baseline — hung high inside the smaller one. */
+.vs-update button{font:inherit;font-size:11.5px;font-weight:600;color:var(--ink-2);
+  border:1px solid var(--line-2);background:var(--surface);border-radius:6px;
+  height:24px;padding:0 8px;flex:none;
+  display:inline-flex;align-items:center;justify-content:center}
+.vs-update button:hover{color:var(--ink);background:var(--surface-2)}
+.vs-update .no{width:24px;padding:0;display:grid;place-items:center}
+.vs-update .no svg{width:11px;height:11px;display:block}
+.vs-update-how{flex-basis:100%;margin:2px 0 0;font-size:11.5px;color:var(--ink-3)}
+.vs-update-how[hidden]{display:none}
+.vs-update-how p{margin:0 0 4px}
+.vs-update-how pre{margin:0 0 4px;padding:7px 9px;border-radius:7px;overflow-x:auto;
+  font:500 11px/1.6 var(--mono);color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+.vs-update-how .auto{margin:0 0 4px}
+@media (prefers-color-scheme:dark){.vs-update .v{color:#e2b567}}
+:root[data-theme=dark] .vs-update .v{color:#e2b567}
+
+@media (pointer:coarse){
+  .vs-topbar .btn,.cog{height:44px}
+  .cog{width:44px}
+}
+@media (max-width:720px){
+  .brand .eyebrow,.wip{display:none}
+  .vs-topbar{gap:8px;padding:0 8px}
+  /* What the bar keeps at this width is what the page is doing. The mark says
+     which tool this is as well as the word beside it did, and the dot carries
+     the link state on its own — colour is the whole message, the words only
+     ever spelled it out. Both stay in the DOM: the text is still the dot's
+     accessible name, and its title says it on hover. */
+  .brand b{display:none}
+  .linkdot{gap:0;font-size:0}
+}
+
+/* A text field, the same on every page. A page sets only its size. */
+.vs-field{border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:400 .875rem/1.45 var(--font);
+  transition:border-color 150ms var(--ease),box-shadow 150ms var(--ease)}
+.vs-field::placeholder{color:var(--ink-3)}
+.vs-field:focus{outline:none;border-color:var(--ink-3);box-shadow:0 0 0 3px var(--line)}
+/* /vstack:shell css */
+
+  /* The bar is the shell's, unmodified — it was the padding and the blur here
+     that made this page's chrome read as a different product. */
+
+  .wrap{max-width:1500px;margin:0 auto;
+    padding:clamp(1.2rem,3vw,2.2rem) clamp(1.4rem,4vw,3rem) 4rem;
+    display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(1rem,2.5vw,2.2rem);align-items:start}
+  /* Below the two-column width the running summary has nowhere to run alongside,
+     and stacked under the form it only repeats what Confirm shows anyway — so it
+     goes, rather than doubling the page's length to say it twice. */
+  @media (max-width:1080px){ .wrap{grid-template-columns:minmax(0,1fr)} #cart{display:none} }
+
+  /* the spec sheet's heading metrics — no rule before it; the bar already
+     names the tool, so a red mark here was decoration twice over */
+  .eyebrow{font:700 10.5px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+    color:var(--brand);margin:0 0 .55rem;display:inline-flex;align-items:center;gap:.5rem}
+  h1{font-size:clamp(1.3rem,3vw,1.7rem);line-height:1.12;letter-spacing:-.02em;font-weight:750;
+    margin:0 0 1rem}
+
+  /* ── stepper + the one nav, top right on every step ── */
+  main > h1{margin-bottom:1.3rem}
+  .stephdr{display:flex;align-items:center;gap:1rem;margin:0 0 1.5rem;flex-wrap:wrap}
+  /* The step bar stays under the top bar while the step scrolls, so the one Back and Continue are always in reach.
+     On a phone the pills become one row you can swipe, with the buttons beside them. */
+  .stephdr{position:sticky;top:46px;z-index:40;background:var(--paper);padding:.6rem 0;margin:-.6rem 0 .9rem}
+  .stephdr.stuck{box-shadow:0 1px 0 var(--line)}
+  @media (max-width:720px){
+    .stephdr{flex-wrap:nowrap;gap:.6rem;padding:.5rem 0;margin:-.5rem 0 .9rem}
+    .stephdr #steps{flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:1;scrollbar-width:none}
+    .stephdr #steps::-webkit-scrollbar{display:none}
+    .stephdr #steps .st{flex:none}
+    .stephdr .navtop{flex:none;margin-left:0}
+  }
+  #steps{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+  #steps .st{display:inline-flex;align-items:center;gap:.45rem;padding:.3rem .6rem .3rem .35rem;border-radius:999px;
+    border:1px solid var(--line);background:var(--surface);color:var(--ink-3);font-size:.76rem;font-weight:600}
+  #steps .st .b{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+    font-family:var(--mono);font-size:.62rem;font-weight:700;border:1.5px solid var(--line-2);color:var(--ink-3);flex:none}
+  #steps .st[data-state=current]{border-color:var(--brand);color:var(--ink)}
+  #steps .st[data-state=current] .b{background:var(--brand);border-color:var(--brand);color:#fff}
+  #steps .st[data-state=done]{color:var(--ink-2);cursor:pointer}
+  #steps .st[data-state=done] .b{background:var(--keep);border-color:var(--keep);color:#fff}
+  #steps .st[data-state=todo]{cursor:default}
+  #steps .sep{color:var(--line-2);font-size:.7rem}
+  .navtop{margin-left:auto;display:flex;align-items:center;gap:.6rem}
+
+  h2{font-size:.98rem;font-weight:700;letter-spacing:-.01em;margin:1.9rem 0 .7rem;display:flex;align-items:baseline;gap:.55rem}
+  h2:first-of-type{margin-top:0}
+  h2 .n{font-family:var(--mono);font-size:.66rem;font-weight:700;color:var(--brand);letter-spacing:.08em}
+
+  .grid{display:grid;gap:.6rem}
+  .packs{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+  .addons{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+  .choices{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+
+  .card{position:relative;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line-2);
+    border-radius:var(--radius);padding:.6rem .75rem .65rem;box-shadow:var(--shadow);display:grid;gap:.4rem;
+    transition:border-color .12s,background .12s}
+  .card:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line-2))}
+  .card .hd{display:flex;align-items:center;gap:.5rem;min-height:20px}
+  /* the title takes the free space, so the tick sits at the right edge with or without a tag */
+  .card .hd > .q{flex:1;min-width:0}
+  .card .q{font-size:.92rem;font-weight:700;letter-spacing:-.015em;color:var(--ink);line-height:1.2}
+  .card .path{font-family:var(--mono);font-style:normal;font-size:.75rem;color:var(--ink-2);
+    margin-left:auto;white-space:nowrap;line-height:1}
+  .card .desc{font-size:.82rem;color:var(--ink-2);line-height:1.4;display:block;min-width:0}
+  .card.ask{border-color:var(--brand)}
+  .sum.ask{margin:.7rem 0 0}
+  .sum .acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.55rem}
+  .tags{display:flex;flex-wrap:wrap;gap:.28rem;margin-top:.06rem}
+  .tags i{display:inline-flex;align-items:center;height:20px;padding:0 .42rem;
+    font-family:var(--mono);font-style:normal;font-size:.64rem;font-weight:600;letter-spacing:.01em;line-height:1;
+    color:var(--ink-3);background:var(--surface-2);border:1px solid var(--line);border-radius:5px;
+    white-space:nowrap}
+  .card .mark{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-2);
+    background:var(--surface);display:grid;place-items:center;font-size:.6rem;line-height:1;
+    color:transparent;flex:none}
+  .card[aria-pressed=true],.card.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 6%,var(--surface))}
+  .card[aria-pressed=true] .mark,.card.on .mark{background:var(--brand);border-color:var(--brand);color:#fff}
+  .card[aria-pressed=true] .q,.card[aria-pressed=true] .path,.card.on .q,.card.on .path{color:var(--brand)}
+  .card[aria-pressed=true] .tags i,.card.on .tags i{border-color:color-mix(in srgb,var(--brand) 22%,var(--line));
+    background:color-mix(in srgb,var(--brand) 5%,var(--surface))}
+  .packs .card .mark,.choices .card .mark{border-radius:50%}
+  .addons .card .mark{border-radius:5px}
+
+  /* ── inputs ── */
+  .field{display:grid;gap:.3rem;margin:0 0 .9rem;max-width:560px}
+  /* the last question on Confirm, below the summaries it belongs to */
+  .field.named{margin-top:1.1rem}
+  .field label{font-size:.78rem;font-weight:700;letter-spacing:-.01em}
+  .field .hint{font-size:.74rem;color:var(--ink-3);font-weight:400;margin-left:.3rem}
+  .field .help{font-size:.74rem;line-height:1.45;color:var(--ink-3)}
+  .field input,.field textarea,.instr2 .pane textarea.big{font:inherit;font-size:.9rem;color:var(--ink);background:var(--surface);
+    border:1px solid var(--line-2);border-radius:8px;padding:.5rem .65rem;box-shadow:var(--shadow)}
+  .field textarea{min-height:4.2rem;resize:vertical;line-height:1.45}
+  .field input:focus,.field textarea:focus,.instr2 .pane textarea.big:focus{outline:none;border-color:var(--ink-3);box-shadow:0 0 0 3px var(--line)}
+
+  /* ── step panels ── */
+  .panel{display:none}
+  .panel.on{display:block}
+  /* Scoped to the page's own containers: a bare .btn here would also restyle
+     the shell's buttons in the bar, which must keep shell metrics. */
+  .wrap .btn,#done .btn{border-radius:8px;padding:.55rem .9rem;font-weight:650;font-size:.85rem;
+    display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--line-2);background:var(--surface)}
+  .wrap .btn:hover,#done .btn:hover{background:var(--surface-2)}
+  .wrap .btn.primary,#done .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .wrap .btn.primary:hover,#done .btn.primary:hover{background:color-mix(in srgb,var(--brand) 88%,#000)}
+  .wrap .btn[disabled],#done .btn[disabled]{opacity:.4;pointer-events:none}
+
+  /* ── confirm ── */
+  .sum{background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:.7rem .85rem;margin:0 0 .7rem}
+  .sum .h{display:flex;align-items:baseline;gap:.5rem;margin-bottom:.35rem}
+  /* a single card that sits under a form field keeps the field's width */
+  .sum.narrow{max-width:calc((880px - .9rem) / 2)}
+  .sum .holds{margin:.1rem 0 0;padding-left:1.1rem;list-style:disc;display:block;font-size:.82rem;line-height:1.5;color:var(--ink-2)}
+  .sum .holds li{display:list-item;border:0;padding:0;background:none;margin:.1rem 0}
+  @media (max-width:720px){ .sum.narrow{max-width:none} }
+  .sum .h b{font-size:.85rem;letter-spacing:-.01em}
+  .sum .h .edit{margin-left:auto;font-size:.72rem;color:var(--brand);text-decoration:underline;
+    text-underline-offset:3px}
+  .sum .row{display:flex;gap:.6rem;font-size:.82rem;color:var(--ink-2);padding:.12rem 0}
+  .sum .row span{min-width:0;overflow-wrap:anywhere}
+  .field select{max-width:100%;min-width:0}
+  .sum .row .k{font-family:var(--font);font-size:.78rem;color:var(--ink-3);flex:0 0 10rem;min-width:10rem}
+  .sum .none{color:var(--ink-3);font-style:italic;font-size:.8rem}
+
+  /* ── cart — a running basket of what's been picked ──
+     Built as the spec's clarifications panel: same head rule, same card, same
+     mono key over the value. Two side panels in one product, one shape. */
+  #cart{position:sticky;top:calc(clamp(1.2rem,3vw,2.2rem) + 46px);
+    background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  #cart h3{margin:0;display:flex;align-items:center;gap:8px;padding:10px 12px 8px;
+    border-bottom:1px solid var(--line);font-size:13px;font-weight:700;letter-spacing:-.01em}
+  #cart h3 .dot{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+  #cart .lot{padding:8px 10px 14px}
+  ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  li{position:relative;border:1px solid var(--line);border-radius:8px;padding:7px 9px;
+    background:var(--surface);display:grid;gap:4px}
+  li .k{font:600 11px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+  li .v{font-size:12.5px;line-height:1.4;color:var(--ink-2)}
+  .none{font-size:12.5px;color:var(--ink-3);font-style:italic;border:0;padding:2px 0}
+
+  /* ── the send modal — sending, sent, or the server went away ── */
+  #done{position:fixed;inset:0;z-index:200;display:none;place-items:center;
+    background:color-mix(in srgb,var(--ink) 34%,transparent);backdrop-filter:blur(2px)}
+  #done.on{display:grid}
+  #done .modal{background:var(--surface);border:1px solid var(--line-2);border-radius:14px;
+    box-shadow:0 18px 50px rgba(0,0,0,.28);padding:26px 28px;max-width:380px;text-align:center}
+  #done b{display:block;font-size:1.05rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.3rem}
+  #done p{margin:0;color:var(--ink-2);max-width:40ch;font-size:.85rem;line-height:1.55}
+  #done .tick{width:42px;height:42px;border-radius:50%;
+    background:color-mix(in srgb,var(--keep) 15%,var(--surface));color:var(--keep);
+    display:grid;place-items:center;font-size:20px;font-weight:700;margin:0 auto 12px}
+  #done .bar{width:220px;height:4px;border-radius:99px;background:var(--line-2);overflow:hidden;margin:6px auto 16px}
+  #done .bar i{display:block;width:40%;height:100%;background:var(--brand);border-radius:99px;
+    animation:vsslide 1.1s ease-in-out infinite}
+  @keyframes vsslide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+  #done .btn{margin:0.9rem auto 0}
+  #done #doneNote{color:var(--ink-3);font-size:.8rem;margin-top:.5rem}
+  #done #doneNote:empty{display:none}
+  #done .modal:focus{outline:none}
+  /* ── This page: agent setup ── */
+  .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .6rem;align-items:start}
+  .err{font-size:.76rem;line-height:1.45;color:var(--brand);margin-top:.35rem}
+  .err.step{margin:0 0 .9rem}
+  .field [aria-invalid]{border-color:var(--brand)}
+  .problems .row.fix{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:.8rem;width:100%;padding:.3rem 0;font-size:.82rem;color:var(--ink);cursor:pointer}
+  .problems .row.fix .go{font:600 .72rem var(--mono);color:var(--brand);white-space:nowrap;flex:none}
+  .problems .row.fix:hover span:first-child{text-decoration:underline}
+  .problems .row.fix:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+  .problems.flash{animation:flash 1.2s ease-out}
+  @keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--brand)}100%{box-shadow:0 0 0 0 transparent}}
+  @media (prefers-reduced-motion:reduce){.problems.flash{animation:none;outline:2px solid var(--brand)}}
+  .fields .field{max-width:none}
+  .fields .full{grid-column:1/-1}
+  @media (max-width:720px){ .fields{grid-template-columns:minmax(0,1fr)} }
+  .field select{font:inherit;font-size:.9rem;color:var(--ink);background:var(--surface);
+    border:1px solid var(--line-2);border-radius:8px;padding:.5rem .65rem;box-shadow:var(--shadow);height:2.5rem}
+  .field select:focus{outline:none;border-color:var(--ink-3);box-shadow:0 0 0 3px var(--line)}
+  .field [aria-invalid]:focus{border-color:var(--brand)}
+  /* Select and combobox: the Input control shape, with a listbox popover (design guide: Select). */
+  .sel{position:relative;min-width:0}
+  .sel > select{position:absolute;inset:0;opacity:0;pointer-events:none}
+  .selbtn{width:100%;height:2.5rem;display:flex;align-items:center;gap:.5rem;text-align:left;font:inherit;font-size:.9rem;color:var(--ink);background:var(--surface);
+    border:1px solid var(--line-2);border-radius:8px;padding:0 2rem 0 .65rem;box-shadow:var(--shadow);cursor:pointer;position:relative}
+  .selbtn::after{content:"";position:absolute;right:.75rem;top:50%;width:7px;height:7px;border:solid var(--ink-3);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg)}
+  .selbtn > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .selbtn:focus-visible,.selbtn[aria-expanded=true]{outline:none;border-color:var(--ink-3);box-shadow:0 0 0 3px var(--line)}
+  .selbtn.invalid{border-color:var(--brand)}
+  .menu{position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;margin:0;padding:4px;list-style:none;background:var(--surface);
+    border:1px solid var(--line-2);border-radius:8px;box-shadow:var(--shadow-pop);max-height:264px;overflow:auto}
+  /* Chat platforms: an accordion list. A row opens to its settings; the last row adds a platform. */
+  .accs{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+  .acc + .acc,.acc + .acc-add,.acc-add + .acc-add{border-top:1px solid var(--line)}
+  .acc-h,.acc-add{width:100%;display:flex;align-items:center;gap:.8rem;padding:.8rem 1rem;background:none;border:0;font:inherit;text-align:left;cursor:pointer;color:var(--ink);min-height:44px;box-sizing:border-box}
+  .acc-h b{font-size:.92rem;min-width:5.5rem}
+  .acc-h span{font-size:.82rem;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+  .acc-h i{width:7px;height:7px;border:solid var(--ink-3);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:4px;transition:transform .15s}
+  .acc-h[aria-expanded=true] i{transform:rotate(-135deg)}
+  .acc-h:hover,.acc-add:hover{background:var(--paper)}
+  .acc-h:focus-visible,.acc-add:focus-visible{outline:2px solid var(--ink-3);outline-offset:-2px}
+  .acc-b{padding:.2rem 1rem 1rem}
+  .acc-row{display:flex;align-items:center}
+  .acc-row .acc-h{flex:1;min-width:0}
+  .acc-rm{margin-right:.8rem;flex:none}
+  .acc-add{font-size:.86rem;font-weight:600;color:var(--ink-2)}
+  .acc-add span{font-size:1rem;color:var(--ink-3);width:1rem;text-align:center}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .menu li{border:0;box-shadow:none;background:none;margin:0}
+  .sel > input{width:100%;box-sizing:border-box}
+  .menu [role=option]{display:flex;align-items:center;gap:.6rem;padding:.45rem .6rem;border-radius:6px;font-size:.86rem;color:var(--ink);cursor:pointer}
+  .menu [role=option] small{margin-left:auto;font-size:.74rem;color:var(--ink-3)}
+  .menu [role=option].active{background:var(--paper)}
+  .menu [role=option][aria-selected=true]{font-weight:650}
+  .menu [role=option][aria-selected=true]::after{content:"✓";color:var(--brand);font-weight:700}
+  .menu [role=option][hidden]{display:none}
+  .menu .empty{padding:.45rem .6rem;font-size:.82rem;color:var(--ink-3)}
+  @media (max-width:720px){ .selbtn{height:44px} .menu [role=option]{min-height:44px} }
+  /* Checkbox, radio and switch: styled choice controls; a browser default is a defect. */
+  input[type=checkbox],input[type=radio]{appearance:none;-webkit-appearance:none;margin:0;flex:none;width:16px;height:16px;border:1.5px solid var(--line-2);background:var(--surface);
+    display:inline-grid;place-content:center;cursor:pointer;transition:background .12s,border-color .12s}
+  /* Beat the text-field rules (.field input), whose padding would stretch these into ovals. */
+  .field input[type=checkbox],.field input[type=radio],input[type=checkbox],input[type=radio]{padding:0;width:16px;height:16px;min-width:16px;box-shadow:none;box-sizing:border-box;flex:none}
+  .field input.switch,input.switch{width:30px;height:18px}
+  input[type=checkbox]{border-radius:4px}
+  input[type=radio]{border-radius:50%}
+  input[type=checkbox]:checked{background:var(--brand);border-color:var(--brand)}
+  input[type=checkbox]:checked::after{content:"";width:8px;height:4px;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+  input[type=radio]:checked{border-color:var(--brand)}
+  input[type=radio]:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--brand)}
+  input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px solid var(--ink-3);outline-offset:2px}
+  input.switch{width:30px;height:18px;border-radius:999px;background:var(--line-2);border:0;position:relative;display:inline-block}
+  input.switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s;border:0;transform:none}
+  input.switch:checked{background:var(--brand)}
+  input.switch:checked::after{transform:translateX(12px);width:14px;height:14px;border:0}
+  .choices-row{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;min-height:2.5rem}
+  .choices-row label{display:inline-flex;align-items:center;gap:.45rem;font-size:.86rem;font-weight:500;color:var(--ink);cursor:pointer}
+  input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield}
+  .field input[disabled]{background:var(--surface-2);color:var(--ink-3);box-shadow:none}
+  .lede{color:var(--ink-2);font-size:.85rem;max-width:880px;margin:-.4rem 0 1.4rem;line-height:1.5}
+  .lede code,.sum code{font:500 .78rem var(--mono);color:var(--ink)}
+  .note{font-size:.8rem;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);
+    border-radius:8px;padding:.55rem .75rem;max-width:880px;margin:.2rem 0 1rem}
+  .sub{font-size:.78rem;font-weight:700;letter-spacing:-.01em;margin:.2rem 0 .45rem}
+  .sub .hint{font-size:.74rem;color:var(--ink-3);font-weight:400;margin-left:.3rem}
+  .packs .card,.addons .card{align-content:start}
+  .tasks{align-items:start}
+  .tasks .card{cursor:pointer}
+  .tasks textarea{min-height:6.2rem;box-sizing:border-box;overflow:hidden}
+  textarea.mono{font:400 .76rem/1.55 var(--mono)}
+  .wrap .btn.sm{height:25px;padding:0 9px;font-size:11.5px}
+  @media (pointer:coarse){ .wrap .btn.sm{min-height:44px;min-width:44px} }
+  .sum.job .h .btn.sm{margin-left:auto}
+  .tools .tags{min-width:0;max-width:100%}
+  .tools .tags i{font-style:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tools .card{min-width:0}
+  /* Tools: the card's header row is the toggle; a picked tool's fields sit under it, in the card */
+  .tools .card{cursor:pointer}
+  .tools .card > button.hd{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:.5rem;min-height:20px;cursor:pointer}
+  .tools .card > button.hd:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
+  .tools .card.req,.tools .card.req > button.hd{cursor:default}
+  .tools .card.req:hover{border-color:var(--brand)}
+  .tools .card.req .mark{background:transparent;border-color:transparent;color:var(--brand)}
+  .tools .card .mark svg{width:14px;height:14px;display:block}
+  /* A picked tool's settings: a flat inset on the card, no divider (design guide: inner grouping, never a nested card). */
+  .tset{margin-top:.7rem;padding:.75rem;border-radius:9px;background:var(--surface);display:grid;gap:.7rem;cursor:default;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 10%,transparent)}
+  .tset .field{margin:0;max-width:none;gap:.3rem}
+  .tset .field > label{font-size:.72rem;font-weight:600;color:var(--ink-2);letter-spacing:0}
+  .tset .field input,.tset .selbtn{height:2.2rem;font-size:.86rem;box-shadow:none;background:var(--paper)}
+  .tset .field input:focus{background:var(--surface)}
+  .tset .segs{padding:2px}
+  .tset .seg{height:28px;font-size:.8rem}
+  .tasks .sched.when{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.8rem;color:var(--ink-2)}
+  .tasks .sched.when b{font-weight:700;color:var(--ink);margin-right:.35rem}
+  .tasks .sched.field{margin:.55rem 0 0;max-width:none;width:100%}
+  .tasks .sched.when.editing{gap:.4rem}
+  .tasks .sched.when.editing input{flex:1;min-width:0;font:inherit;font-size:.8rem;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:.3rem .45rem;height:30px;box-sizing:border-box}
+  .tasks .sched.when.editing input:focus{outline:none;border-color:var(--ink-3);box-shadow:0 0 0 3px var(--line)}
+  button.icon{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;width:30px;height:30px;flex:none;border-radius:6px;color:var(--ink-3);cursor:pointer}
+  button.icon:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+  button.icon:focus-visible{outline:2px solid var(--ink-3);outline-offset:1px}
+  @media (max-width:720px){ button.icon{width:44px;height:44px} }
+  .sum.job{margin-top:.8rem}
+  [data-job-add]{margin-top:.8rem}
+
+  .bom{width:100%;border-collapse:collapse;font-size:.8rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .bom td{padding:.16rem 0;border-bottom:1px dashed var(--line)}
+  .bom td:last-child{text-align:right;font-family:var(--mono);font-size:.74rem;white-space:nowrap;padding-left:.8rem}
+  .bom tr.total td{border-bottom:0;border-top:1px solid var(--line-2);padding-top:.32rem;color:var(--ink);font-weight:700}
+  .bom tr.total td:last-child{font-size:.8rem}
+  .bom .est{display:block;font:400 .68rem var(--font);color:var(--ink-3);margin-top:.1rem}
+  .card[aria-pressed=true] .bom tr.total td{color:var(--brand)}
+  /* Eight steps: tighter pills so the stepper and the nav share one line */
+  #steps{gap:.2rem}
+  #steps .sep{display:none}
+  #steps .st{gap:.35rem;padding:.28rem .5rem .28rem .3rem}
+  /* Instructions step */
+  /* Instructions: sections on the left, one big editor on the right; the side summary steps aside */
+  .wrap.wide{grid-template-columns:minmax(0,1fr)}
+  .wrap.wide #cart{display:none}
+  .instr2{display:grid;grid-template-columns:240px minmax(0,1fr);gap:1rem;align-items:start}
+  .instr2 nav{display:grid;gap:.35rem;position:sticky;top:1rem}
+  .instr2 nav button{all:unset;cursor:pointer;display:grid;gap:.15rem;padding:.55rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .instr2 nav button b{font-size:.82rem;color:var(--ink)}
+  .instr2 nav button span{font-size:.72rem;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .instr2 nav button[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft)}
+  .instr2 nav button[aria-pressed=true] b{color:var(--brand)}
+  .instr2 nav .quiet{margin:.4rem 0 0;justify-self:start}
+  .instr2 nav button.quiet{border:0;background:none;padding:0;margin:.4rem 0 0;color:var(--ink-3);font:500 .78rem var(--font);text-decoration:underline;text-underline-offset:3px}
+  .instr2 nav button.quiet:hover{color:var(--ink)}
+  .instr2 nav button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .instr2 nav .undo{margin:.4rem 0 0;font-size:.78rem;color:var(--ink-2)}
+  .instr2 nav .undo button.quiet{margin:0 0 0 .2rem}
+  @media (max-width:720px){
+    .instr2{grid-template-columns:minmax(0,1fr)}
+    .instr2 nav{position:static;grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto}
+    .instr2 nav button span{display:none}
+    .instr2 .pane{min-height:0}
+  }
+  .instr2 .pane{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:1rem 1.1rem;min-height:60vh;display:flex;flex-direction:column;gap:.6rem}
+  .instr2 .pane .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .6rem;min-width:0}
+  .instr2 .pane{min-width:0}
+  .instr2 .pane .ph b{font-size:1rem}
+  .instr2 .pane .ph span{font-size:.75rem;color:var(--ink-3)}
+  .instr2 .pane textarea.big{flex:1;min-height:56vh;width:100%;box-sizing:border-box;line-height:1.6;padding:.8rem .9rem;resize:vertical}
+  .instr2 .pane.short{min-height:0}
+  .instr2 .pane textarea.big.short{flex:none;min-height:9rem}
+  .instr2 .pane label.own{font-size:.78rem;font-weight:700;letter-spacing:-.01em}
+  .instr2 .pane label.own .hint{font-size:.74rem;color:var(--ink-3);font-weight:400;margin-left:.3rem}
+  .instr2 .exact{border-top:1px solid var(--line);padding-top:.7rem;font-size:.82rem;color:var(--ink-2)}
+  .instr2 .exact summary{cursor:pointer}
+  .instr2 .exact pre.soul{margin-top:.6rem}
+  .instr2 .pane .ph b,.instr2 .pane textarea.big,.instr2 nav button b{font-family:var(--mono);letter-spacing:0}
+  .instr2 .pane textarea.big{font-size:.8rem;line-height:1.55}
+  .instr2 .pane pre.file{margin:0 0 .8rem;white-space:pre-wrap;overflow-wrap:anywhere;font:400 .8rem/1.55 var(--mono);color:var(--ink-2);background:var(--paper);border:1px solid var(--line-2);border-radius:8px;padding:.8rem .9rem}
+  .instr2 .pane pre.soul{font:400 .8rem/1.55 var(--mono);background:var(--paper);border:1px solid var(--line-2);border-radius:8px;padding:.8rem .9rem;max-height:62vh;overflow:auto}
+  .instr2 .pane pre{margin:0;white-space:pre-wrap;font:400 .84rem/1.6 var(--font);color:var(--ink-2)}
+  /* Each tab reads as its part of the file: the heading is a line of the text, fixed text sits
+     plain, and the parts you may change are text boxes in place. */
+  .instr2 .pane{background:var(--paper);font:400 .8rem/1.55 var(--mono)}
+  .instr2 .pane .ph{justify-content:space-between}
+  .instr2 .pane .ph b{font:600 .8rem/1.55 var(--mono);color:var(--ink)}
+  .instr2 .pane pre.file{background:none;border:0;padding:0;margin:0}
+  .instr2 .pane textarea.big{background:var(--surface)}
+  .problems{border-color:var(--brand-line);background:var(--brand-soft)}
+  .quiet{background:none;border:0;padding:0;margin:-.3rem 0 0;color:var(--ink-3);font:500 .78rem var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .quiet:hover{color:var(--ink)}
+  .grid.modes .card{min-height:0}
+  .grid.modes .card .mark{margin-left:auto}
+  /* A long detected profile name wraps inside the card instead of running out of it. */
+  .grid.modes .card .path{white-space:normal;min-width:0;text-align:right;line-height:1.3}
+  @media (max-width:720px){
+    .grid.modes .card .path{white-space:normal;min-width:0}
+  }
+  .segs{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;margin:0 0 .8rem;background:var(--paper)}
+  .seg{border:0;border-radius:6px;background:none;padding:.4rem .9rem;font:600 .8rem var(--font);color:var(--ink-3);cursor:pointer}
+  .seg:hover{color:var(--ink)}
+  .segs .seg{height:28px;padding:0 .9rem;display:inline-flex;align-items:center}
+  .people{display:flex;flex-direction:column;gap:.45rem;margin-bottom:.5rem}
+  .person{display:flex;align-items:center;gap:.6rem}
+  .person > input{flex:1;min-width:0}
+  .person .adm,.field label.check{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:500;color:var(--ink-2);white-space:nowrap;cursor:pointer}
+  .field .segs{margin:0;justify-self:start}
+  .field .segs .seg{height:30px}
+  .field > .btn.sm{justify-self:start}
+  @media (max-width:720px){ .field .segs{display:grid;justify-self:stretch} .field .segs .seg{height:44px} }
+  .segs .seg[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(20,16,40,.12),0 0 0 1px var(--line)}
+  .sum code.repo{margin-left:auto;font:500 .72rem var(--mono);color:var(--ink-3)}
+  .problems .row{color:var(--ink)}
+  details.raw{margin-top:.4rem}
+  details.raw summary{cursor:pointer;font-size:.78rem;color:var(--ink-3)}
+  details.raw pre{font:500 11px/1.6 var(--mono);background:var(--surface);border:1px solid var(--line);
+    border-radius:8px;padding:.7rem .85rem;overflow:auto;max-height:24rem}
+  .sum .edit{margin-left:auto;font-size:.72rem;color:var(--brand);text-decoration:underline;cursor:pointer}
+  /* Touch: every control is at least 44px tall, as the shell does for its top bar */
+  @media (pointer:coarse){
+    .wrap .btn{min-height:44px}
+    .segs .seg{height:44px;display:inline-flex;align-items:center}
+    .quiet{display:inline-flex;align-items:center;min-height:44px;margin:-.6rem 0 -.4rem}
+    .instr2 nav button.quiet{display:inline-flex;align-items:center;min-height:44px;margin:0}
+  }
+</style>
+</head>
+<body>
+
+<!-- vstack:shell topbar -->
+<div class="vs-topbar" id="top">
+  <div class="brand">
+    <a class="vslink" href="https://github.com/Cavalry-Collective/agent-stack" target="_blank" rel="noopener" title="Agent Stack">
+      <svg class="vsmark" viewBox="0 0 64 64" aria-hidden="true">
+        <g fill="currentColor"><rect x="6" y="44" width="52" height="16"/><rect x="6" y="24" width="52" height="16"/><rect x="6" y="4" width="40" height="16"/></g>
+        <rect x="46" y="4" width="12" height="16" fill="var(--brand)"/>
+      </svg>
+    </a>
+    <b>Agent Stack</b>
+  </div>
+  <div class="spacer"></div>
+  <div class="cogwrap">
+    <button class="cog" id="settingsBtn" aria-haspopup="true" aria-expanded="false" aria-label="Settings">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+              d="M13.15 9.45 L14.64 10.22 L14.26 11.13 L12.67 10.61 L10.61 12.67 L11.13 14.26 L10.22 14.64 L9.45 13.15 L6.55 13.15 L5.78 14.64 L4.87 14.26 L5.39 12.67 L3.33 10.61 L1.74 11.13 L1.36 10.22 L2.85 9.45 L2.85 6.55 L1.36 5.78 L1.74 4.87 L3.33 5.39 L5.39 3.33 L4.87 1.74 L5.78 1.36 L6.55 2.85 L9.45 2.85 L10.22 1.36 L11.13 1.74 L10.61 3.33 L12.67 5.39 L14.26 4.87 L14.64 5.78 L13.15 6.55 Z M8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z"/>
+      </svg>
+    </button>
+    <div class="cogmenu" id="settingsMenu" hidden>
+      <div class="row">
+        <span class="lbl">Theme</span>
+        <div class="seg" id="themeSwitch">
+          <button data-theme-set="auto" aria-pressed="true" title="Match the system">A</button>
+          <button data-theme-set="light" aria-pressed="false" title="Light">
+            <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="8" cy="8" r="3.1"/><path d="M8 .9v2M8 13.1v2M.9 8h2M13.1 8h2M3 3l1.4 1.4M11.6 11.6 13 13M13 3l-1.4 1.4M4.4 11.6 3 13" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button data-theme-set="dark" aria-pressed="false" title="Dark">
+            <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M13.4 9.6A5.8 5.8 0 0 1 6.4 2.6a5.8 5.8 0 1 0 7 7Z" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="sep"></div>
+  <span class="linkdot" id="linkDot" hidden></span>
+</div>
+<!-- /vstack:shell topbar -->
+
+<div class="wrap">
+  <main>
+    <h1>Set up an agent</h1>
+
+    <div class="stephdr">
+      <div id="steps" role="tablist" aria-label="Setup steps"></div>
+      <div class="navtop">
+        <button class="btn" id="backBtn" hidden>Back</button>
+        <button class="btn primary" id="nextBtn">Continue</button>
+      </div>
+    </div>
+
+    <div id="view"></div>
+  </main>
+
+  <aside id="cart">
+    <h3><span class="dot"></span> <span>Your agent</span></h3>
+    <div class="lot"><ul id="cartList"></ul></div>
+  </aside>
+</div>
+
+<div id="done">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="doneTitle" tabindex="-1">
+    <div id="doneIcon"></div>
+    <b id="doneTitle"></b>
+    <p id="doneBody"></p>
+    <p id="doneNote"></p>
+    <div><button class="btn" id="doneRetry" hidden>Try again</button></div>
+  </div>
+</div>
+
+<script>
+/* Shell: theme switch behind the cog, kept in localStorage like the other vstack pages. */
+;(() => {
+  const root = document.documentElement, KEY = 'vstack.theme'
+  const apply = (v) => {
+    if (v === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', v)
+    document.querySelectorAll('#themeSwitch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === v)))
+  }
+  apply(localStorage.getItem(KEY) || 'auto')
+  document.getElementById('themeSwitch').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    localStorage.setItem(KEY, b.dataset.themeSet); apply(b.dataset.themeSet)
+  })
+  const btn = document.getElementById('settingsBtn'), menu = document.getElementById('settingsMenu')
+  btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)) })
+  document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false') } })
+})()
+
+const STEPS = ['Project', 'Deployment', 'Agent', 'Instructions', 'Tools', 'Tasks', 'Chat', 'Confirm']
+let step = 0, reached = 0, cat = null, found = {}, repoChoice = 'this'
+// Another repo, picked through the GitHub CLI: owner, existing or new, and its name.
+let gh = null, ghRepos = {}
+const pick = { owner: '', mode: 'existing', name: '', names: { existing: '', new: '' } }
+const sshUrl = (owner, name) => `ssh://git@ssh.github.com:443/${owner}/${name}.git`
+const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/
+function applyPick() {
+  state.deploy.createRepo = repoChoice === 'other' && pick.mode === 'new'
+  state.deploy.repoUrl = repoChoice === 'this' ? (found.git?.repoUrl || '')
+    : gh?.error ? state.deploy.repoUrl : (pick.owner && REPO_NAME.test(pick.name) ? sshUrl(pick.owner, pick.name) : '')
+}
+// The server checked the GitHub CLI and listed every owner's repos before the page opened.
+function loadGithub() {
+  if (!gh.error && !pick.owner) pick.owner = (gh.orgs.includes(found.git?.githubOrg) ? found.git.githubOrg : gh.orgs[0]) || gh.login
+  if (!pick.name && pick.mode === 'new') pick.name = `${state.project.name || 'team'}-agents`
+  render()
+}
+const state = {
+  // Schedules run in this timezone; it starts as this computer's own.
+  project: { name: '', githubOrg: '', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' },
+  deploy: { mode: '', region: '', awsProfile: '', gcpProject: '', zone: '', instanceType: '', spot: true, budgetUsd: 20, budgetEmail: '', repoUrl: '', createRepo: false },
+  model: null,
+  agents: [],
+}
+const ROLE_ORDER = ['product-assistant', 'developer', 'sre']
+const DISPLAY_DEFAULT = { 'product-assistant': 'PA Agent', developer: 'Dev Agent', sre: 'SRE Agent', custom: 'Custom Agent' }
+const NAME_DEFAULT = { 'product-assistant': 'pa-agent', developer: 'dev-agent', sre: 'sre-agent', custom: 'custom-agent' }
+const RECOMMENDED = {
+  developer: ['triage', 'daily-audit'],
+  sre: ['triage', 'daily-audit'],
+  'product-assistant': ['triage', 'daily-audit'],
+  custom: ['daily-audit'],
+}
+// What triage watches by default, in plain words; the user edits it on the Tasks step.
+const TRIAGE_GUIDANCE = {
+  developer: 'New or regressed errors in Sentry that point at our code, and work requests people sent me that are still open.',
+  sre: 'New or worsening errors in Sentry, and reports of outages or slowness people sent me.',
+  'product-assistant': 'Requests and questions people sent me that are still unanswered, and follow-ups I was asked to track that are now due.',
+}
+// A task's instructions as the agent gets them: the preset's prompt, with what to watch written in.
+const taskPrompt = (preset, guidance) => { const t = cat.tasks.find((x) => x.id === preset) || {}; return (t.prompt || '').replace('{{guidance}}', guidance ?? t.guidance ?? '') }
+const defaultPrompt = (role, preset) => taskPrompt(preset, TRIAGE_GUIDANCE[role])
+const taskFor = (role, preset) => ({ preset, schedule: '', prompt: defaultPrompt(role, preset) })
+// What each role may change outside chat, in plain words.
+const TASK_TITLES = { triage: 'Watch for new problems', 'daily-audit': 'Daily check-in' }
+const taskTitle = (id) => TASK_TITLES[id] || id
+// A cron line in words, for the common shapes; '' when it is something else.
+function cronText(expr) {
+  const f = String(expr || '').trim().split(/\s+/)
+  if (f.length !== 5) return ''
+  const [mi, h, dom, mon, dow] = f
+  if (dom !== '*' || mon !== '*' || !/^\d+$/.test(mi)) return ''
+  const pad = (n) => String(n).padStart(2, '0'), at = (hh) => `${pad(hh)}:${pad(mi)}`
+  const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
+  const days = dow === '*' ? 'Every day' : dow === '1-5' ? 'Weekdays' : /^(0,6|6,0)$/.test(dow) ? 'Weekends' : /^[0-7]$/.test(dow) ? DAYS[Number(dow) % 7] : ''
+  if (!days) return ''
+  let m, when
+  if (/^\d+$/.test(h)) when = `at ${at(Number(h))}`
+  else if (h === '*') when = 'every hour'
+  else if ((m = h.match(/^\*\/(\d+)$/))) when = `every ${m[1]} hours`
+  else if ((m = h.match(/^(\d+)-(\d+)(?:\/(\d+))?$/))) {
+    const a = Number(m[1]), b = Number(m[2]), st = Number(m[3] || 1)
+    when = `every ${st === 1 ? 'hour' : st + ' hours'}, ${at(a)} to ${at(b - ((b - a) % st))}`
+  } else if (/^\d+(,\d+)+$/.test(h)) when = `at ${h.split(',').map((x) => at(Number(x))).join(', ')}`
+  else return ''
+  return `${days}, ${when} ${tzLabel()}`
+}
+// A five-part cron line with every part in range: minute hour day month weekday.
+const CRON_RANGES = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]]
+// What a task's When line says: the person's own words, or the default schedule read aloud.
+// The setup skill turns the words into a schedule before it writes any file.
+const ICON_PENCIL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
+const ICON_CHECK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
+// How a schedule's timezone reads in a sentence: "Singapore time", or "UTC".
+const tzLabel = () => { const z = state.project.timezone || 'UTC'; return z === 'UTC' ? 'UTC' : `${z.split('/').pop().replace(/_/g, ' ')} time` }
+function whenText(v, fallback) {
+  const t = (v || '').trim()
+  if (!t) return cronText(fallback) || fallback
+  return cronOk(t) ? cronText(t) || t : t
+}
+function cronOk(expr) {
+  const f = String(expr || '').trim().split(/\s+/)
+  return f.length === 5 && f.every((x, i) => x.split(',').every((part) => {
+    const m = part.match(/^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/)
+    if (!m || (m[3] !== undefined && Number(m[3]) < 1)) return false
+    if (m[1] === undefined) return true
+    const [lo, hi] = CRON_RANGES[i], a = Number(m[1]), b = m[2] === undefined ? a : Number(m[2])
+    return a >= lo && b <= hi && a <= b
+  }))
+}
+const schedOpen = new Set()
+const ROLE_TITLES = { 'product-assistant': 'Product Assistant', developer: 'Developer', sre: 'SRE', custom: 'Custom' }
+const $ = (s, el = document) => el.querySelector(s)
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const modeOf = () => cat.modes.find((x) => x.id === state.deploy.mode)
+
+// The Guardrails tab's starting text: the role's limits, then the template's defaults.
+const guardrailsOf = (role) => (cat.roles.find((x) => x.id === role)?.guardrails ?? cat.custom?.guardrails ?? '')
+// How you work and Communication style as the role writes them. A list of how-tos shows one a line.
+const playbooksOf = (role) => { const p = cat.roles.find((x) => x.id === role)?.playbooks ?? cat.custom?.playbooks ?? []; return typeof p === 'string' ? p : p.join('\n') }
+const playbooksAreText = (role) => typeof (cat.roles.find((x) => x.id === role)?.playbooks ?? cat.custom?.playbooks) === 'string'
+const styleOf = (role) => cat.roles.find((x) => x.id === role)?.style || cat.style || ''
+const roleOf = (id) => cat.roles.find((x) => x.id === id) || { mission: '', playbooks: [], hardLimits: [], writes: [], posture: 'read-only' }
+// A new agent starts from its role: a free name, a display name, and the role's instructions to edit.
+const PLATFORMS = [['slack', 'Slack'], ['telegram', 'Telegram']]
+// One block per platform. `everyone` means the platform default: the whole Slack workspace,
+// or everyone in the Telegram home group. People are one list; a tick marks the admins.
+function chatFor(plat, from = {}) {
+  const allowed = from.allowedUsers || [], admins = from.adminUsers || []
+  const people = [...new Set([...admins, ...allowed])].map((who) => ({ who, admin: admins.includes(who) || (!admins.length && who === allowed[0]) }))
+  return {
+    on: false, homeChannel: from.homeChannel || '', everyone: !allowed.length,
+    people: people.length ? people : [{ who: '', admin: true }],
+    mentionOnly: !(from.freeResponseChannels || []).length, freeResponseChannels: (from.freeResponseChannels || []).join(', '),
+  }
+}
+function newChats(f) {
+  const plat = f?.platform || 'slack'
+  const c = Object.fromEntries(PLATFORMS.map(([p]) => [p, chatFor(p, p === plat ? f || {} : {})]))
+  c[plat].on = true
+  return c
+}
+// Answers saved before chats were per platform.
+function chatsFromFlat(a) {
+  const split = (t) => String(t || '').split(',').map((x) => x.trim()).filter(Boolean)
+  return newChats({ platform: a.platform || 'slack', homeChannel: a.homeChannel, allowedUsers: split(a.allowedUsers), adminUsers: split(a.adminUsers), freeResponseChannels: a.replyMode === 'channels' ? split(a.freeResponseChannels) : [] })
+}
+// Answers saved by an older form: one chat platform at the top level, and tasks with a separate guidance.
+function upgradeAgent(b) {
+  b.integrations ||= []
+  b.writeIntegrations ||= []
+  if (b.guardrails == null) b.guardrails = [guardrailsOf(b.role), ...(b.hardLimits || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => `- ${x}`)].join('\n')
+  delete b.hardLimits
+  if (!b.chats) b.chats = chatsFromFlat(b)
+  for (const k of ['platform', 'homeChannel', 'allowedUsers', 'adminUsers', 'freeResponseChannels', 'replyMode']) delete b[k]
+  b.tasks = (b.tasks || []).map(({ guidance, ...t }) => ({ ...t, prompt: t.prompt ?? taskPrompt(t.preset, guidance) }))
+  return b
+}
+const chatsOn = (a) => PLATFORMS.filter(([p]) => a.chats?.[p]?.on)
+function newAgent(role = 'developer') {
+  const r = roleOf(role)
+  let name = NAME_DEFAULT[role] || role, k = 2
+  while (state.agents.some((a) => a.name === name)) name = `${NAME_DEFAULT[role] || role}${k++}`
+  return {
+    name, displayName: DISPLAY_DEFAULT[role] || 'Agent', role,
+    style: styleOf(role),
+    mission: role === 'custom' ? MISSION_SKELETON() : r.mission, playbooks: playbooksOf(role), guardrails: guardrailsOf(role),
+    // Chat settings start from the agents already in this repo, so a new agent joins the same place.
+    chats: newChats(found.chat),
+    env: {},
+    // Tools step: what the role needs, plus everything the workspace scan found.
+    integrations: [...new Set([...requiredTools(role), ...Object.keys(found.integrations || {})])],
+    writeIntegrations: [],
+    tasks: (RECOMMENDED[role] || []).map((p) => taskFor(role, p)),
+    customJobs: [],
+  }
+}
+function get(path) { return path.split('.').reduce((o, k) => (o == null ? o : o[k]), state) }
+function set(path, value) {
+  const keys = path.split('.'); const last = keys.pop()
+  keys.reduce((o, k) => o[k], state)[last] = value
+}
+
+/* Markup helpers, in the shapes the vstack Start page uses. */
+let n = 0
+const h2 = (title) => `<h2><span class="n">${String(++n).padStart(2, '0')}</span> <span>${esc(title)}</span></h2>`
+function field(label, path, opts = {}) {
+  const v = get(path), id = 'f_' + path.replace(/\W/g, '_')
+  const hint = opts.hint ? ` <span class="hint">${esc(opts.hint)}</span>` : ''
+  const cls = 'field' + (opts.full ? ' full' : '')
+  const desc = opts.help ? ` aria-describedby="help_${id}"` : ''
+  let input
+  if (opts.type === 'textarea') input = `<textarea id="${id}" data-path="${path}"${desc} placeholder="${esc(opts.ph || '')}">${esc(v)}</textarea>`
+  else if (opts.type === 'radio') input = `<div class="choices-row" role="radiogroup" aria-labelledby="lbl_${id}">${opts.options.map((o, k) => `<label><input type="radio" name="${id}" id="${k ? id + '_' + k : id}" data-path="${path}" value="${esc(o[0])}"${String(v) === String(o[0]) ? ' checked' : ''}> ${esc(o[1])}</label>`).join('')}</div>`
+  else if (opts.type === 'select') input = `<select id="${id}" data-path="${path}"${desc}>${opts.options.map((o) => `<option value="${esc(o[0])}"${String(v) === String(o[0]) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`
+  else {
+    const more = (opts.maxlength ? ` maxlength="${opts.maxlength}"` : '') + (opts.autocap ? ` autocapitalize="${opts.autocap}"` : '') + (opts.attrs || '')
+    input = `<input id="${id}" type="${opts.type || 'text'}" data-path="${path}"${desc} value="${esc(v)}" placeholder="${esc(opts.ph || '')}" autocomplete="${opts.autocomplete || 'off'}" spellcheck="false"${more}>`
+  }
+  const help = opts.help ? `<div class="help" id="help_${id}">${esc(opts.help)}</div>` : ''
+  return `<div class="${cls}"><label${opts.type === 'radio' ? ` id="lbl_${id}"` : ` for="${id}"`}>${esc(label)}${hint}</label>${input}${help}</div>`
+}
+// radio: a card in a pick-one group (role="radio"); tab: whether it is the group's tab stop.
+const card = ({ attr, id, title, path, desc, body, tags, on, extra = '', radio = false, tab = false, cls = '' }) =>
+  `<${extra ? 'div role="button" tabindex="0"' : 'button'} class="card${radio && on ? ' on' : ''}${cls ? ' ' + cls : ''}" ${radio ? `role="radio" aria-checked="${!!on}" tabindex="${tab ? 0 : -1}"` : `aria-pressed="${!!on}"`} data-${attr}="${esc(id)}">
+    <span class="hd"><span class="q">${esc(title)}</span>${path ? `<em class="path">${esc(path)}</em>` : ''}<span class="mark">✓</span></span>
+    ${desc ? `<span class="desc">${esc(desc)}</span>` : ''}${body || ''}
+    ${tags?.length ? `<span class="tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}${extra}
+  </${extra ? 'div' : 'button'}>`
+
+// Native selects and datalists become the design guide's Select and searchable combobox.
+// The native select stays in the page, hidden, as the value the rest of the form reads.
+function enhanceControls(root = $('#view')) {
+  root.querySelectorAll('select:not([data-enhanced])').forEach((sel) => {
+    sel.dataset.enhanced = '1'; sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true')
+    const wrap = document.createElement('div'); wrap.className = 'sel'; sel.replaceWith(wrap); wrap.append(sel)
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'selbtn'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false')
+    const lbl = document.querySelector(`label[for="${sel.id}"]`); if (lbl) { btn.id = sel.id + '_btn'; lbl.htmlFor = btn.id }
+    const menu = document.createElement('ul'); menu.className = 'menu'; menu.setAttribute('role', 'listbox'); menu.hidden = true; menu.id = (sel.id || 'sel') + '_list'
+    btn.setAttribute('aria-controls', menu.id)
+    const paint = () => { btn.innerHTML = `<span>${esc(sel.selectedOptions[0]?.textContent || '')}</span>`; btn.classList.toggle('invalid', sel.hasAttribute('aria-invalid')) }
+    menu.innerHTML = [...sel.options].map((o, k) => `<li role="option" id="${menu.id}_${k}" data-value="${esc(o.value)}" aria-selected="${o.selected}">${esc(o.textContent)}</li>`).join('')
+    wrap.append(btn, menu); paint()
+    new MutationObserver(paint).observe(sel, { attributes: true, attributeFilter: ['aria-invalid'] })
+    sel.addEventListener('focus', () => btn.focus())
+    wireMenu(btn, menu, (li) => { sel.value = li.dataset.value; paint(); sel.dispatchEvent(new Event('change', { bubbles: true })) }, () => menu.querySelector('[aria-selected=true]'))
+  })
+  root.querySelectorAll('input[list]').forEach((inp) => {
+    const dl = document.getElementById(inp.getAttribute('list')); inp.removeAttribute('list'); if (!dl) return
+    const wrap = document.createElement('div'); wrap.className = 'sel'; inp.replaceWith(wrap); wrap.append(inp)
+    const menu = document.createElement('ul'); menu.className = 'menu'; menu.setAttribute('role', 'listbox'); menu.hidden = true; menu.id = inp.id + '_list'
+    menu.innerHTML = [...dl.options].map((o, k) => `<li role="option" id="${menu.id}_${k}" data-value="${esc(o.value)}">${esc(o.value)}${o.textContent && o.textContent !== o.value ? `<small>${esc(o.textContent)}</small>` : ''}</li>`).join('') + '<li class="empty" hidden>No match. Keep typing to use your own.</li>'
+    dl.remove(); wrap.append(menu)
+    inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-controls', menu.id); inp.setAttribute('aria-expanded', 'false')
+    const filter = () => { const q = inp.value.trim().toLowerCase(); let n = 0; menu.querySelectorAll('[role=option]').forEach((li) => { li.hidden = !!q && !li.dataset.value.toLowerCase().includes(q); if (!li.hidden) n++ }); menu.querySelector('.empty').hidden = n > 0 }
+    inp.addEventListener('input', filter)
+    wireMenu(inp, menu, (li) => { inp.value = li.dataset.value; inp.dispatchEvent(new Event('input', { bubbles: true })) }, () => null, filter)
+  })
+}
+// Shared listbox behaviour: open on click or arrow keys, move with arrows, pick with Enter or a click, close on Escape, Tab or a click outside.
+function wireMenu(ctl, menu, choose, current, onOpen = () => {}) {
+  const opts = () => [...menu.querySelectorAll('[role=option]:not([hidden])')]
+  let active = null
+  const mark = (li) => { menu.querySelectorAll('.active').forEach((x) => x.classList.remove('active')); active = li; if (li) { li.classList.add('active'); ctl.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({ block: 'nearest' }) } else ctl.removeAttribute('aria-activedescendant') }
+  const open = () => { if (!menu.hidden) return; onOpen(); menu.hidden = false; ctl.setAttribute('aria-expanded', 'true'); mark(current() || null) }
+  const close = () => { menu.hidden = true; ctl.setAttribute('aria-expanded', 'false'); mark(null) }
+  const isInput = ctl.tagName === 'INPUT'
+  ctl.addEventListener(isInput ? 'focus' : 'click', () => (isInput || menu.hidden ? open() : close()))
+  if (isInput) { ctl.addEventListener('click', open); ctl.addEventListener('input', () => { open(); mark(null) }) }
+  ctl.addEventListener('keydown', (e) => {
+    const list = opts(), k = list.indexOf(active)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (menu.hidden) { open(); if (!active) mark(list[0]); return } mark(list[Math.max(0, Math.min(list.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1)))] || list[0]) }
+    else if (e.key === 'Enter' || (!isInput && e.key === ' ')) { if (!menu.hidden && active) { e.preventDefault(); choose(active); close() } else if (!isInput) { e.preventDefault(); open() } }
+    else if (e.key === 'Escape') { if (!menu.hidden) { e.preventDefault(); e.stopPropagation(); close() } }
+    else if (e.key === 'Tab') close()
+  })
+  menu.addEventListener('mousedown', (e) => e.preventDefault())
+  menu.addEventListener('click', (e) => { const li = e.target.closest('[role=option]'); if (li) { choose(li); close(); if (!isInput) ctl.focus() } })
+  ctl.addEventListener('blur', () => setTimeout(close, 0))
+}
+function render() {
+  n = 0
+  reached = Math.max(reached, step)
+  // Every step reached so far stays open, so Edit on Confirm keeps the way back.
+  $('#steps').innerHTML = STEPS.map((label, i) => {
+    const s = i === step ? 'current' : i <= reached ? 'done' : 'todo'
+    const go = s === 'todo' ? '' : ` role="button" tabindex="0"${s === 'current' ? ' aria-current="step"' : ''}`
+    return `<span class="st" data-state="${s}" data-goto="${i}"${go}><span class="b">${s === 'done' ? '✓' : i + 1}</span>${esc(label)}</span>` +
+      (i < STEPS.length - 1 ? '<span class="sep">›</span>' : '')
+  }).join('')
+  $('#backBtn').hidden = step === 0
+  const last = step === STEPS.length - 1
+  $('#nextBtn').textContent = last ? 'Send to the setup skill' : reached === STEPS.length - 1 ? 'Back to Confirm' : 'Continue'
+  if (step !== 2) roleAsk = null
+  // Keep focus on what was picked: note the focused control, then focus its new copy.
+  const was = document.activeElement, keep = shownStep === step && was && $('#view').contains(was) &&
+    ['id', 'data-role', 'data-tool', 'data-task', 'data-mode', 'data-path', 'data-pick-mode', 'data-sched-edit', 'data-prompt-edit', 'data-tool-access', 'data-chat-open', 'data-everyone', 'data-mention-only', 'data-person-add'].map((k) => [k, was.getAttribute(k)]).find(([, v]) => v)
+  $('#view').innerHTML = [viewProject, viewDeploy, viewAgents, viewInstructions, viewTools, viewTasks, viewAccess, viewConfirm][step]()
+  enhanceControls()
+  if (keep) $(`#view [${keep[0]}="${CSS.escape(keep[1])}"]`)?.focus({ preventScroll: true })
+  $('.wrap').classList.toggle('wide', step === 3)
+  // On a phone the pills scroll sideways; keep the current one in view.
+  const cur = $('#steps [data-state=current]'), row = $('#steps'); if (cur && row.scrollWidth > row.clientWidth) row.scrollLeft = cur.offsetLeft - row.offsetLeft - 8
+  paintErrors()
+  fitTextareas()
+  renderCart()
+  remember()
+}
+// The Tasks step's text boxes grow to fit their text, so nothing is cut off.
+function fitTextareas() {
+  document.querySelectorAll('#view .tasks textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px' })
+}
+
+// Answers survive a refresh, and the step is in the address, so browser Back and Forward move between steps.
+const SAVE_KEY = 'vstack-agent-setup'
+let shownStep = null
+const slugOf = (i) => '#' + STEPS[i].toLowerCase()
+function remember() {
+  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ state, step, reached, repoChoice, pick, instrTab, touched: [...touched] })) } catch {}
+  if (shownStep === step) return
+  history[shownStep === null ? 'replaceState' : 'pushState'](null, '', slugOf(step))
+  shownStep = step
+}
+// The address is the step, plus the open Instructions part: #instructions/mission.
+function fromHash() {
+  const [slug, tab] = location.hash.split('/')
+  return { i: STEPS.findIndex((_, k) => slugOf(k) === slug), tab }
+}
+window.addEventListener('popstate', () => {
+  const { i, tab } = fromHash()
+  if (i < 0) return
+  const tabNow = i === 3 ? tab || 'mission' : instrTab
+  if (i === step && tabNow === instrTab) return
+  const moved = i !== step
+  step = shownStep = i; instrTab = tabNow; render(); if (moved) window.scrollTo(0, 0)
+})
+// Continue checks the step it leaves: show what is wrong there and stay.
+// A field can sit behind a closed part: another Instructions part, or a closed schedule.
+// Open it, so the message shows under the field and focus can go there.
+function reveal(path) {
+  let m
+  if ((m = path.match(/^agents\.\d+\.(mission|playbooks|guardrails|style)$/))) {
+    const tab = m[1]
+    if (instrTab !== tab) { instrTab = tab; return true }
+  }
+  if ((m = path.match(/^agents\.(\d+)\.tasks\.(\d+)\.schedule$/))) {
+    const t = state.agents[m[1]]?.tasks[m[2]], key = t && `${m[1]}:${t.preset}`
+    if (key && !schedOpen.has(key)) { schedOpen.add(key); return true }
+  }
+  if ((m = path.match(/^agents\.(\d+)\.tasks\.(\d+)\.prompt$/))) {
+    const t = state.agents[m[1]]?.tasks[m[2]], key = t && `${m[1]}:${t.preset}`
+    if (key && !promptOpen.has(key)) { promptOpen.add(key); return true }
+  }
+  // A problem in a closed chat platform opens it, so the message can show.
+  if ((m = path.match(/^agents\.(\d+)\.chats\.(\w+)\./)) && !chatOpen.has(`${m[1]}:${m[2]}`)) { chatOpen.add(`${m[1]}:${m[2]}`); return true }
+  return false
+}
+function stepCheck() {
+  const here = problems().filter((x) => x.step === step)
+  if (!here.length) return true
+  here.forEach((x) => x.path && touched.add(x.path))
+  const target = here.find((x) => x.path)
+  if (target && reveal(target.path)) render()
+  paintErrors(); remember()
+  const first = here.find((x) => x.path && document.querySelector(`#view [data-path="${x.path}"]`))
+  if (first) { const f = document.querySelector(`#view [data-path="${first.path}"]`); f.scrollIntoView({ block: 'center' }); f.focus(); return false }
+  const note = $('#stepNote') || Object.assign(document.createElement('p'), { id: 'stepNote', className: 'err step' })
+  note.textContent = here.map((x) => x.text).join(' ')
+  $('#view').prepend(note); note.scrollIntoView({ block: 'center' })
+  return false
+}
+function jumpTo(at, path) {
+  step = at; if (path) reveal(path); render(); window.scrollTo(0, 0)
+  const f = path && document.querySelector(`#view [data-path="${path}"]`)
+  if (f) { touched.add(path); paintError(f); f.scrollIntoView({ block: 'center' }); f.focus() }
+}
+
+function otherRepo() {
+  const back = '<button class="quiet" data-repo-switch="this">Use this repo instead</button>'
+  if (gh.error) {
+    return `<div class="fields">${field('Repo URL', 'deploy.repoUrl', { ph: 'ssh://git@ssh.github.com:443/acme/acme-agents.git', hint: `${gh.error} Or paste the URL of an existing repo.`, full: true })}</div>${back}`
+  }
+  const owners = [...gh.orgs.map((o) => [o, o]), [gh.login, `${gh.login} (you)`]]
+  const list = ghRepos[pick.owner] || {}
+  const seg = (id, label) => `<button class="seg" aria-pressed="${pick.mode === id}" data-pick-mode="${id}">${label}</button>`
+  let nameField
+  if (pick.mode === 'new') {
+    nameField = `<div class="field"><label for="f_pick_name">New repo name</label>
+      <input id="f_pick_name" data-pick="name" data-path="pick.name" value="${esc(pick.name)}" placeholder="acme-agents" autocomplete="off" autocapitalize="none" spellcheck="false"></div>`
+  } else {
+    nameField = `<div class="field"><label for="f_pick_name">Repo</label>
+      <input id="f_pick_name" list="ghRepoList" data-pick="name" data-path="pick.name" value="${esc(pick.name)}" placeholder="search" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <datalist id="ghRepoList">${(list.repos || []).map((x) => `<option value="${esc(x.name)}">${x.private ? 'private' : 'public'}</option>`).join('')}</datalist></div>`
+  }
+  return `<div class="segs">${seg('existing', 'Existing repo')}${seg('new', 'New repo')}</div>
+    <div class="fields"><div class="field"><label for="f_pick_owner">Owner</label>
+      <select id="f_pick_owner" data-pick="owner">${owners.map(([v, l]) => `<option value="${esc(v)}"${v === pick.owner ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      ${nameField}</div>${back}`
+}
+
+// What the agent repo holds, in plain words, for the Project step.
+const REPO_HOLDS = ['Each agent: its role, instructions, tools, tasks and chat settings', 'The rules and skills every agent shares', 'The cloud setup for the machine the agents run on', 'No passwords or tokens: those go to your cloud\'s secret store']
+function viewProject() {
+  const remote = found.git?.repoUrl
+  const here = remote ? (found.git.githubOrg ? `${found.git.githubOrg}/${found.git.repo}` : remote) : ''
+  const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).concat(['UTC'])
+  let out = h2('Name your project') + `<div class="fields">
+    ${field('Project name', 'project.name', { ph: 'acme', maxlength: 13, autocap: 'none' })}
+    <div class="field"><label for="f_project_timezone">Timezone</label>
+    <input id="f_project_timezone" list="tzList" data-path="project.timezone" value="${esc(state.project.timezone || '')}" placeholder="Asia/Singapore" autocomplete="off" spellcheck="false">
+    <datalist id="tzList">${zones.map((z) => `<option value="${esc(z)}"></option>`).join('')}</datalist></div>
+  </div>`
+  out += h2('Repo for the agent definitions')
+  if (repoChoice === 'other') {
+    out += otherRepo()
+  } else {
+    out += `<div class="sum narrow"><div class="h"><b>This repo</b><code class="repo">${esc(here || 'no remote yet')}</code></div>
+      <ul class="holds">${REPO_HOLDS.map((x) => `<li>${x}</li>`).join('')}</ul>${remote ? '' : '<div class="row">This folder has no GitHub remote yet. Setup creates a private repo and pushes to it.</div>'}</div>
+      <button class="quiet" data-repo-switch="other">Use another repo or create one</button>`
+  }
+  return out
+}
+
+// Bill of materials for a mode: the machine at the chosen size and pricing, then the fixed items.
+const usd = (n) => (n === 0 ? 'free' : `US$${n.toFixed(2)}`)
+function bom(m) {
+  const chosen = state.deploy.mode === m.id
+  const size = (chosen && state.deploy.instanceType) || m.default_size
+  const spot = !chosen || String(state.deploy.spot) !== 'false'
+  const machine = m.bom.machine[size][spot ? 'spot' : 'onDemand']
+  const lines = [[`${size}, ${spot ? 'Spot' : 'on-demand'}`, machine], ...m.bom.fixed]
+  const total = lines.reduce((t, l) => t + l[1], 0)
+  return `<table class="bom"><tbody>${lines.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${usd(v)}</td></tr>`).join('')}
+    <tr class="total"><td>Per month</td><td>~${usd(total)}</td></tr></tbody></table>
+    <span class="bom est">Estimate at list prices. ${spot ? 'Spot prices change; data transfer is extra.' : 'Data transfer is extra.'}</span>`
+}
+
+const monthly = (m) => m.bom.machine[m.default_size].spot + m.bom.fixed.reduce((t, l) => t + l[1], 0)
+
+/* Detected settings (GET /detect.json) fill only what is still empty, so earlier answers always win. */
+function profilesRanked() {
+  const all = found.aws?.profiles || []
+  const word = (state.project.name || '').split('-')[0]
+  const score = (p) => (p.name === found.aws?.preferred ? 0 : word && p.name.includes(word) ? 1 : 2)
+  return [...all].sort((a, b) => score(a) - score(b) || !a.region - !b.region || a.name.localeCompare(b.name))
+}
+function prefillDeploy(m) {
+  const d = state.deploy
+  if (m.id === 'aws-docker') {
+    const best = profilesRanked()[0]
+    if (!d.awsProfile && best && (best.name === found.aws?.preferred || profilesRanked().length === 1 || best.name.includes((state.project.name || '~').split('-')[0]))) d.awsProfile = best.name
+    const p = (found.aws?.profiles || []).find((x) => x.name === d.awsProfile)
+    if (!d.region) d.region = p?.region || 'eu-central-1'
+  } else {
+    if (!d.gcpProject && found.gcp?.project) d.gcpProject = found.gcp.project
+    if (!d.region) d.region = found.gcp?.region || 'asia-southeast1'
+    if (!d.zone) d.zone = found.gcp?.zone || `${d.region}-a`
+  }
+}
+// Which cloud this machine is set up for. A profile or project named after this project
+// wins; otherwise whichever cloud is configured at all, AWS first. '' when neither is.
+function detectedMode() {
+  const word = (state.project.name || '').split('-')[0]
+  const aws = found.aws?.profiles || [], gcp = found.gcp?.project || ''
+  const have = (id) => cat.modes.some((m) => m.id === id)
+  const awsMatch = word && aws.some((p) => p.name.includes(word)), gcpMatch = word && gcp.includes(word)
+  if (awsMatch && have('aws-docker')) return 'aws-docker'
+  if (gcpMatch && have('gcp-docker')) return 'gcp-docker'
+  if (found.aws?.preferred && have('aws-docker')) return 'aws-docker'
+  if (aws.length && have('aws-docker')) return 'aws-docker'
+  if (gcp && have('gcp-docker')) return 'gcp-docker'
+  return ''
+}
+function modeReason(id) {
+  if (id === 'aws-docker') { const p = state.deploy.awsProfile || profilesRanked()[0]?.name; return p ? `profile ${p}` : 'AWS CLI set up' }
+  return found.gcp?.project ? `gcloud project ${found.gcp.project}` : 'gcloud set up'
+}
+
+function profileField() {
+  const ranked = profilesRanked()
+  return `<div class="field"><label for="f_awsProfile">AWS CLI profile</label>
+    <input id="f_awsProfile" list="awsProfiles" data-path="deploy.awsProfile" value="${esc(state.deploy.awsProfile)}" placeholder="acme-sso" autocomplete="off" spellcheck="false">
+    <datalist id="awsProfiles">${ranked.map((p) => `<option value="${esc(p.name)}">${esc(p.region || '')}${p.sso ? ' · SSO' : ''}</option>`).join('')}</datalist></div>`
+}
+
+function viewDeploy() {
+  const m = modeOf()
+  const det = detectedMode()
+  const cards = cat.modes.map((x) => card({ attr: 'mode', id: x.id, title: x.title, path: x.id === det ? `detected: ${modeReason(x.id)}` : '', on: x.id === state.deploy.mode,
+    desc: `${x.subtitle}.` })).join('')
+  let out = h2('Where does the agent run?') + `<div class="grid packs modes">${cards}</div>`
+  if (m) {
+    if (!state.deploy.instanceType) state.deploy.instanceType = m.default_size
+    prefillDeploy(m)
+    const sizes = m.sizes.map((s) => [s, s + (s === m.default_size ? ' (recommended)' : '')])
+    const aws = m.id === 'aws-docker'
+    out += h2('Machine and account') + `<div class="fields">
+      ${field(aws ? 'AWS region' : 'GCP region', 'deploy.region', { ph: aws ? 'eu-central-1' : 'asia-southeast1' })}
+      ${aws ? profileField() : field('GCP project id', 'deploy.gcpProject')}
+      ${aws ? '' : field('Zone', 'deploy.zone', { ph: 'asia-southeast1-a' })}
+      ${field('Machine size', 'deploy.instanceType', { type: 'select', options: sizes, help: 'A 1 GiB machine runs one light agent with swap. A developer agent that installs dependencies and runs tests needs 2 GiB.' })}
+      ${field('Pricing', 'deploy.spot', { type: 'radio', options: [['true', 'Spot: cheaper, may restart'], ['false', 'On-demand: always on']] })}
+      ${aws ? field('Monthly budget (USD)', 'deploy.budgetUsd', { type: 'number', attrs: ' min="1" step="1" inputmode="numeric"' }) + field('Budget alert email', 'deploy.budgetEmail', { type: 'email', hint: 'optional', autocomplete: 'email' }) : ''}
+    </div>`
+    out += h2('Estimated cost') + `<div class="sum">${bom(m)}</div>`
+  }
+  return out
+}
+
+// Whether the agent's instructions differ from its role's defaults (for Custom: a mission past the outline).
+function instrEdited(a) {
+  const r = roleOf(a.role)
+  const mission = a.role === 'custom' ? !!a.mission.trim() && a.mission.trim() !== MISSION_SKELETON().trim() : a.mission.trim() !== r.mission.trim()
+  return !!(mission || a.playbooks.trim() !== playbooksOf(a.role).trim() || (a.guardrails || '').trim() !== guardrailsOf(a.role).trim() || (a.style || '').trim() !== styleOf(a.role).trim())
+}
+// The role a click asked for while the current instructions are edited; the switch waits for a yes.
+let roleAsk = null
+function viewAgents() {
+  const a = state.agents[0]
+  const roles = [...ROLE_ORDER.map((id) => cat.roles.find((r) => r.id === id)).filter(Boolean)
+    .map((r) => ({ id: r.id, desc: r.description })),
+    { id: 'custom', desc: 'Start from a generic agent and fill in the parts in <…>. It only reads and replies in chat, with no extra skills.' }]
+  const cards = roles.map((r, k) => card({ attr: 'role', id: r.id, title: ROLE_TITLES[r.id] || r.id, path: '', desc: r.desc, on: a?.role === r.id,
+    radio: true, tab: a ? a.role === r.id : k === 0, cls: roleAsk === r.id ? 'ask' : '' })).join('')
+  let out = h2('Pick a role') + `<div class="grid packs" role="radiogroup" aria-label="Role">${cards}</div>`
+  if (a && roleAsk) {
+    const from = ROLE_TITLES[a.role] || a.role, to = ROLE_TITLES[roleAsk] || roleAsk
+    out += `<div class="sum problems ask" role="group" aria-label="Switch role"><div class="row">Switch to ${esc(to)}? Your edited ${esc(from)} instructions will be replaced. The name ${esc(a.name)} and display name ${esc(a.displayName || a.name)} stay.</div>
+      <div class="acts"><button type="button" class="btn" data-role-keep>Keep ${esc(from)}</button><button type="button" class="btn primary" data-role-switch="${esc(roleAsk)}">Switch to ${esc(to)}</button></div></div>`
+  }
+  if (!a) return out
+  return out + h2('Your agent') + `<div class="fields">
+        ${field('Name', 'agents.0.name', { maxlength: 31, autocap: 'none' })}
+        ${field('Display name', 'agents.0.displayName', { ph: a.name })}
+      </div>`
+}
+
+// The custom role's mission starts as an outline; the form refuses to send it while <…> parts remain.
+// The Custom role starts from the generic What you do in soul/mission.md.
+const MISSION_SKELETON = () => cat.custom?.mission || ''
+let instrTab = 'mission'
+// Task cards whose instructions are open.
+const promptOpen = new Set()
+// Chat platforms whose settings are open; the first one starts open.
+const chatOpen = new Set(['0:slack'])
+// The instructions as they were before Reset, kept so Undo can put them back until the next edit.
+let resetCopy = null
+// Reset shows once the instructions differ from the role's defaults; right after a reset, Undo takes its place.
+// Each editable part resets on its own, to the role's text for that part.
+const RESET_FIELD = { mission: 'mission', playbooks: 'playbooks', guardrails: 'guardrails', style: 'style' }
+function partDefault(a, f) {
+  const r = roleOf(a.role)
+  return { mission: r.mission || '', playbooks: playbooksOf(a.role), guardrails: guardrailsOf(a.role), style: styleOf(a.role) }[f]
+}
+function resetArea(a, tab = instrTab) {
+  const f = RESET_FIELD[tab]
+  if (!f || (a.role === 'custom' && f === 'mission')) return ''
+  if (resetCopy?.field === f) return `<span class="undo" role="status">Reset. <button class="quiet" data-reset-undo="0">Undo</button></span>`
+  return (a[f] || '').trim() !== partDefault(a, f).trim() ? `<button class="quiet" data-reset="0">Reset</button>` : ''
+}
+// Must equal SOUL_MAX_CHARS in runtime/render.py. If one changes, change the other.
+const SOUL_MAX = 30000
+// Mirrors render_soul() in runtime/render.py, so the preview is the file the agent gets.
+function soulPreview(a) {
+  const r = roleOf(a.role), name = a.displayName || a.name || 'Agent', mission = (a.mission || '').trim()
+  const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean)
+  const out = [`# ${name}`, '']
+  if (!mission.toLowerCase().startsWith('you are')) out.push(`You are **${name}**.`, '')
+  out.push('## What you do', '', mission)
+  if (lines(a.playbooks).length) out.push('', '## How you work', '', ...(playbooksAreText(a.role) ? [a.playbooks.trim()] : lines(a.playbooks).map((x) => `- ${x}`)))
+  out.push('', '## Tools and skills available', '', `- **Chat:** ${chatsOn(a).map(([p]) => p).join(', ') || 'none'}`)
+  // apply.py adds the skills a preset task needs to the role's, so the preview does too.
+  const tools = (a.integrations || []).map(toolOf).filter(Boolean)
+  // render.py adds service-api whenever the agent has a service to call.
+  const skills = [...new Set([...(r.skills || []), ...a.tasks.flatMap((t) => (cat.tasks.find((x) => x.id === t.preset) || {}).skills || []), ...(tools.length ? ['service-api'] : []), ...tools.flatMap((t) => t.skills || [])])]
+  if (skills.length) out.push(`- **Skills loaded:** ${skills.join(', ')}`)
+  if (tools.length) {
+    out.push('', 'Call these services only with `service-api <service> <METHOD> <path> [curl options]`.',
+      'It adds the credential, so never put a token in a command. Reading is always allowed;', 'change something only as "What you may change" allows.', '')
+    const accessOf = (t) => skills.includes(t.changesThrough) ? `read; change code only through \`${t.changesThrough}\`` : (a.writeIntegrations || []).includes(t.id) ? 'read and write' : 'read only'
+    for (const t of tools) out.push(`- **${t.title}** (${accessOf(t)}): \`service-api ${t.id} <METHOD> <path>\`. API reference: ${t.docs}.${t.notes ? ' ' + t.notes.trim() : ''}`)
+  }
+  out.push('', '## What you may change', '', `**Posture:** ${r.posture}.`, '')
+  const writes = [...(r.writes || []), ...tools.filter((t) => (a.writeIntegrations || []).includes(t.id)).map((t) => `Create and update data in ${t.title} through its API.`)]
+  if (writes.length) out.push('These are the only changes you may make outside chat. Everything else is read-only.', '', ...writes.map((w) => `- ${w}`))
+  else out.push('You change nothing outside chat. You read, and you answer in chat.')
+  out.push('', '## Guardrails', '', (a.guardrails || '').trim() || guardrailsOf(a.role))
+  out.push('', '## Communication style', '', (a.style || styleOf(a.role)).trim())
+  return out.join('\n').trim() + '\n'
+}
+
+function viewInstructions() {
+  const a = state.agents[0]
+  if (!a) return '<div class="none">Pick a role first.</div>'
+  const r = roleOf(a.role), title = ROLE_TITLES[a.role] || a.role
+  const lines = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean)
+  const first = (t) => lines(t)[0] || 'empty'
+  if (!['mission', 'playbooks', 'guardrails', 'style'].includes(instrTab)) instrTab = 'mission'
+  // Same sections, same order as the file the agent gets.
+  // Each part shows as the agent's file has it: its heading, then the text. Parts you may edit are text boxes.
+  const tabs = [
+    ['mission', 'What you do'],
+    ['playbooks', 'How you work'],
+    ['guardrails', 'Guardrails'],
+    ['style', 'Communication style'],
+  ]
+  const nav = tabs.map(([id, label]) => `<button data-instr-tab="${id}" aria-pressed="${instrTab === id}"><b>${esc(label)}</b></button>`).join('')
+  const big = (path, ph, id) => `<textarea class="big${id ? ' short' : ''}" data-path="${path}" ${id ? `id="${id}" ` : ''}aria-label="${esc(id ? 'Your own rules' : tabs.find((t) => t[0] === instrTab)?.[1] || 'Instructions')}" placeholder="${esc(ph || '')}" spellcheck="true">${esc(get(path))}</textarea>`
+  const soulLen = soulPreview(a).length, tooLong = soulLen > SOUL_MAX
+  const count = `${soulLen.toLocaleString()} of ${SOUL_MAX.toLocaleString()} characters`
+  const exact = (tooLong ? `<div class="err" id="soulErr">This file is too long. Past ${SOUL_MAX.toLocaleString()} characters the agent loses the middle, where its rules sit. Shorten How you work or Guardrails.</div>` : '')
+  // A part of the file as the agent reads it, from its heading to the next one.
+  const file = soulPreview(a)
+  const parts = file.split(/\n(?=## )/)
+  const section = (...heads) => heads.map((h) => parts.find((x) => x.startsWith(`## ${h}\n`))?.trim() || '').filter(Boolean).join('\n\n')
+  const fixed = (t) => `<pre class="file">${esc(t)}</pre>`
+  const pane = {
+    mission: big('agents.0.mission'),
+    playbooks: big('agents.0.playbooks', 'Greeting: say in one line what you do and how to ask for it.'),
+    guardrails: big('agents.0.guardrails'),
+    style: big('agents.0.style'),
+  }[instrTab]
+  return h2(`What ${a.name || 'the agent'} is told`) +
+    `<div class="instr2"><nav>${nav}</nav><div class="pane"><div class="ph"><b>## ${esc(tabs.find((t) => t[0] === instrTab)[1])}</b><span class="resetbox">${resetArea(a)}</span></div>${pane}${exact}</div></div>`
+}
+
+function viewTasks() {
+  return state.agents.map((a, i) => {
+    const cards = cat.tasks.map((t) => {
+      const on = a.tasks.find((x) => x.preset === t.id)
+      const k = a.tasks.indexOf(on), key = `${i}:${t.id}`
+      // When: a line with a pencil; the pencil turns the line into its own value, ready to edit.
+      const whenNow = whenText(on?.schedule, t.schedule), editing = on && schedOpen.has(key)
+      let sched = editing
+        ? `<div class="sched when editing"><label for="sched_${key}"><b>When</b></label><input id="sched_${key}" data-path="agents.${i}.tasks.${k}.schedule" data-sched="${key}" value="${esc(on.schedule || whenNow)}" autocomplete="off"><button type="button" class="icon" data-sched-edit="${key}" aria-label="Done">${ICON_CHECK}</button></div>`
+        : `<div class="sched when"><span><b>When</b> ${esc(whenNow)}</span>${on ? `<button type="button" class="icon" data-sched-edit="${key}" aria-label="Change when ${esc(taskTitle(t.id))} runs">${ICON_PENCIL}</button>` : ''}</div>`
+      if (on && !t.noAgent) sched += `<div class="sched when"><span><b>Instructions</b></span><button type="button" class="btn sm" data-prompt-edit="${key}" aria-expanded="${promptOpen.has(key)}">${promptOpen.has(key) ? 'Hide' : 'Show'}</button></div>`
+      if (on && !t.noAgent && promptOpen.has(key)) sched += `<div class="sched field"><label class="sr" for="prompt_${key}">Instructions</label><textarea id="prompt_${key}" class="mono" data-path="agents.${i}.tasks.${k}.prompt" spellcheck="true">${esc(on.prompt ?? '')}</textarea></div>`
+      return card({ attr: 'task', id: key, title: taskTitle(t.id), desc: t.description, on, extra: sched })
+    }).join('')
+    const jobs = (a.customJobs || []).map((j, k) => `<div class="sum job">
+        <div class="h"><b>Custom job ${k + 1}</b><button type="button" class="btn sm" data-job-remove="${i}:${k}">Remove</button></div>
+        <div class="fields">
+          ${field('What it should do, and when', `agents.${i}.customJobs.${k}.prompt`, { type: 'textarea', full: true, ph: 'Every Monday morning, post the pull requests merged last week as short release notes.' })}
+        </div></div>`).join('')
+    return h2(`Tasks for ${a.name || 'agent ' + (i + 1)}`) + `<div class="grid addons tasks">${cards}</div>` +
+      jobs + `<button class="btn" data-job-add="${i}">Add a custom job</button>`
+  }).join('')
+}
+
+// A role that checks out repos needs GitHub; one that queries Sentry needs Sentry.
+function requiredTools(role) {
+  const skills = (cat.roles.find((r) => r.id === role) || {}).skills || []
+  return skills.some((k) => k === 'repo-checkout' || k === 'dev-workspace') ? ['github'] : []
+}
+// A new role brings its own instructions; chat, tools and any name the user changed carry over.
+function switchRole(role) {
+  const old = state.agents[0], fresh = newAgent(role)
+  if (old) {
+    for (const k of ['chats', 'env']) fresh[k] = old[k]
+    fresh.integrations = [...new Set([...old.integrations, ...requiredTools(role)])]
+    if (old.name !== NAME_DEFAULT[old.role]) fresh.name = old.name
+    if (old.displayName !== DISPLAY_DEFAULT[old.role]) fresh.displayName = old.displayName
+  }
+  state.agents = [fresh]; resetCopy = null
+}
+const toolOf = (id) => (cat.integrations || []).find((x) => x.id === id)
+
+function viewTools() {
+  const a = state.agents[0], req = requiredTools(a.role), seen = found.integrations || {}
+  const order = [...(cat.integrations || [])].sort((x, y) => (req.includes(y.id) - req.includes(x.id)) || (!!seen[y.id] - !!seen[x.id]))
+  const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+  // The header row is the toggle; a picked tool's fields sit under it, inside the card.
+  const cards = order.map((t) => {
+    const on = a.integrations.includes(t.id), locked = req.includes(t.id)
+    const path = locked ? `always on · ${ROLE_TITLES[a.role] || a.role} needs it` : ''
+    const fs = !on ? [] : (t.id === 'github' ? [field('GitHub organisation', 'project.githubOrg', { ph: 'acme-inc' })] : [])
+      .concat((t.fields || []).map((f) => field(f.label, `agents.0.env.${f.env}`, { ph: f.ph, hint: f.optional ? 'optional' : '' })))
+    const write = (a.writeIntegrations || []).includes(t.id)
+    const access = on && !t.readOnly ? `<div class="field"><label id="lbl_acc_${esc(t.id)}">Access</label><div class="segs" role="group" aria-labelledby="lbl_acc_${esc(t.id)}"><button type="button" class="seg" aria-pressed="${!write}" data-tool-access="${esc(t.id)}:read">Read</button><button type="button" class="seg" aria-pressed="${write}" data-tool-access="${esc(t.id)}:write">Read + write</button></div></div>` : ''
+    const set = access || fs.length ? `<div class="tset">${access}${fs.join('')}</div>` : ''
+    return `<div class="card${on ? ' on' : ''}${locked ? ' req' : ''}" data-tool-card="${esc(t.id)}">
+      <button type="button" class="hd" aria-pressed="${on}" data-tool="${esc(t.id)}"${locked ? ' aria-disabled="true"' : ''}><span class="q">${esc(t.title)}</span>${path ? `<em class="path">${esc(path)}</em>` : ''}<span class="mark">${locked ? LOCK : '✓'}</span></button>
+      ${t.description ? `<span class="desc">${esc(t.description)}</span>` : ''}
+      ${set}
+    </div>`
+  }).join('')
+  return h2(`Tools for ${a.name || 'the agent'}`) +
+    `<div class="grid addons tools">${cards}</div>`
+}
+
+function viewAccess() {
+  let out = found.chat?.from ? `<p class="note">Filled in from <code>agents/${esc(found.chat.from)}</code>, so this agent joins the same place. Change anything that should differ.</p>` : ''
+  out += state.agents.map((a, i) => {
+    // Platforms are a list: each one added shows its own settings; Add puts another on.
+    const on = chatsOn(a), more = PLATFORMS.filter(([p]) => !a.chats[p].on)
+    const add = more.map(([p, label]) => `<button type="button" class="acc-add" data-chat-add="${i}:${p}"><span aria-hidden="true">+</span> Add ${label}</button>`).join('')
+    return h2(`Where ${a.name || 'agent ' + (i + 1)} chats`) + '<div class="accs">' + on.map(([p, label]) => {
+      const c = a.chats[p], at = `agents.${i}.chats.${p}`, slack = p === 'slack'
+      const everyone = slack ? 'Everyone in the Slack workspace' : 'Everyone in the home group'
+      const rows = c.people.map((x, k) => `<div class="person">
+          <input id="f_${at.replace(/\W/g, '_')}_people_${k}" data-path="${at}.people.${k}.who" value="${esc(x.who)}" placeholder="${slack ? '@adam or adam@acme.com' : '@adam'}" aria-label="${c.everyone ? 'Admin' : 'Person'} ${k + 1}" autocomplete="off" spellcheck="false">
+          ${c.everyone ? '' : `<label class="adm"><input type="checkbox" data-admin="${i}:${p}:${k}"${x.admin ? ' checked' : ''}> Admin</label>`}
+          <button type="button" class="btn sm" data-person-remove="${i}:${p}:${k}"${c.people.length === 1 ? ' disabled' : ''}>Remove</button></div>`).join('')
+      const open = chatOpen.has(`${i}:${p}`), body = `acc_${i}_${p}`
+      const summary = [c.homeChannel.trim() || (slack ? 'no home channel' : 'no home group'), accessText(c, p)].join(' · ')
+      const rm = on.length > 1 ? `<button type="button" class="btn sm acc-rm" data-chat-remove="${i}:${p}" aria-label="Remove ${label}">Remove</button>` : ''
+      const head = `<div class="acc-row"><button type="button" class="acc-h" aria-expanded="${open}" aria-controls="${body}" data-chat-open="${i}:${p}"><b>${label}</b><span>${esc(summary)}</span><i aria-hidden="true"></i></button>${rm}</div>`
+      if (!open) return `<div class="acc">${head}</div>`
+      return `<div class="acc open">${head}<div class="acc-b" id="${body}"><div class="fields">
+          ${field(slack ? 'Home channel' : 'Home group', `${at}.homeChannel`, { ph: slack ? '#ops-alerts or C0123456789' : 'Ops team or -1001234567890' })}
+          <div class="field"><label>Who can reach it</label><div class="segs" role="group" aria-label="Who can reach it on ${label}">
+            <button class="seg" aria-pressed="${c.everyone}" data-everyone="${i}:${p}:1">${everyone}</button><button class="seg" aria-pressed="${!c.everyone}" data-everyone="${i}:${p}:0">Only the people listed</button></div></div>
+          <div class="field full"><label>${c.everyone ? 'Admins' : 'People'}</label><div class="people">${rows}</div>
+            <button type="button" class="btn sm" data-person-add="${i}:${p}">Add a person</button></div>
+          ${slack ? `<div class="field full"><label class="check"><input type="checkbox" role="switch" class="switch" data-mention-only="${i}"${c.mentionOnly ? ' checked' : ''}> Only reply when @mentioned</label></div>
+            ${c.mentionOnly ? '' : field('Channels it answers without a mention', `${at}.freeResponseChannels`, { full: true, ph: c.homeChannel || '#eng-help, #support', hint: 'optional' })}` : ''}
+        </div></div></div>`
+    }).join('') + add + '</div>'
+  }).join('')
+  return out
+}
+
+function accessText(c, p) {
+  if (c.everyone) return p === 'slack' ? 'Everyone in your Slack workspace' : 'Everyone in the home group'
+  const n = c.people.filter((x) => x.who.trim()).length
+  return `${n} named ${n === 1 ? 'person' : 'people'}`
+}
+
+function choice() {
+  const out = JSON.parse(JSON.stringify(state))
+  out.deploy.spot = String(out.deploy.spot) !== 'false'
+  out.deploy.instanceType = out.deploy.instanceType || (modeOf() || {}).default_size
+  out.model = cat.models[0]
+  out.agents = out.agents.map((a) => {
+    const role = roleOf(a.role)
+    if ((a.style || '').trim() === styleOf(a.role).trim()) a.style = ''
+    if ((a.guardrails || '').trim() === guardrailsOf(a.role).trim()) a.guardrails = ''
+    delete a.hardLimits
+    // A When left at the preset's own words is the preset's schedule.
+    a.tasks.forEach((t) => { const p = cat.tasks.find((x) => x.id === t.preset); if (p && (t.schedule || '').trim() === whenText('', p.schedule)) t.schedule = '' })
+    // Tasks: unedited instructions stay the preset's; edited ones replace its prompt.
+    a.tasks = a.tasks.map(({ prompt, ...t }) => (prompt || '').trim() === defaultPrompt(a.role, t.preset).trim()
+      ? { ...t, ...(TRIAGE_GUIDANCE[a.role] && t.preset === 'triage' ? { guidance: TRIAGE_GUIDANCE[a.role] } : {}) }
+      : { ...t, prompt: prompt.trim() })
+    // Chats: allowedUsers empty means everyone (the platform default); admins are the ticked people.
+    a.chats = Object.fromEntries(chatsOn(a).map(([p]) => {
+      const c = a.chats[p], who = c.people.map((x) => ({ ...x, who: x.who.trim() })).filter((x) => x.who)
+      return [p, {
+        homeChannel: c.homeChannel.trim(),
+        allowedUsers: c.everyone ? '' : who.map((x) => x.who).join(', '),
+        adminUsers: who.filter((x) => c.everyone || x.admin).map((x) => x.who).join(', '),
+        freeResponseChannels: p !== 'slack' || c.mentionOnly ? '' : (c.freeResponseChannels.trim() || c.homeChannel.trim()),
+      }]
+    }))
+    if (a.role === 'custom') a.role = ''
+    if (a.mission.trim() === role.mission.trim()) a.mission = ''
+    if (a.playbooks.trim() === playbooksOf(a.role).trim()) a.playbooks = ''
+    // Settings only for the tools still picked.
+    const keep = new Set(a.integrations.flatMap((id) => (toolOf(id)?.fields || []).map((f) => f.env)))
+    const env = Object.fromEntries(Object.entries(a.env).filter(([k, v]) => keep.has(k) && String(v).trim()))
+    return { ...a, env }
+  })
+  // Stuck tasks tag the owner: the first Slack admin. A member ID becomes a tag; anything
+  // else (a name, an email) goes as typed, and the setup skill turns it into the ID.
+  const first = out.agents.map((a) => a.chats.slack).find((c) => c && (c.adminUsers || c.allowedUsers))
+  const id = first && (first.adminUsers || first.allowedUsers).split(',')[0].trim()
+  out.project.ownerMention = !id ? '' : /^[UW][A-Z0-9]{6,}$/.test(id) ? `<@${id}>` : id
+  return out
+}
+
+// Every rule knows its step and, where there is one, its field, so the form can show the
+// message under the field and Confirm can jump straight to it.
+function problems() {
+  const p = []
+  const add = (text, at, path) => p.push({ text, step: at, path })
+  if (!/^[a-z][a-z0-9-]{1,12}$/.test(state.project.name)) add('Project name: start with a letter; use lowercase letters, digits and dashes; at most 13 characters.', 0, 'project.name')
+  try { new Intl.DateTimeFormat('en', { timeZone: state.project.timezone || '' }) } catch { add('Timezone: pick one from the list, such as Asia/Singapore.', 0, 'project.timezone') }
+  if (repoChoice === 'other' && gh?.error) {
+    if (!state.deploy.repoUrl.trim()) add('Paste the URL of the repo that holds the agent definitions.', 0, 'deploy.repoUrl')
+  } else if (repoChoice === 'other') {
+    const repos = ghRepos[pick.owner]?.repos, nm = pick.name, has = repos?.some((x) => x.name.toLowerCase() === nm.toLowerCase())
+    if (!nm) add(pick.mode === 'new' ? 'Name the new repo.' : 'Pick the repo that holds the agent definitions.', 0, 'pick.name')
+    else if (!REPO_NAME.test(nm)) add('Use letters, digits, dots, dashes or underscores, with no spaces.', 0, 'pick.name')
+    else if (pick.mode === 'new' && has) add(`${pick.owner}/${nm} already exists. Pick it under Existing repo, or choose another name.`, 0, 'pick.name')
+    // When the list could not be loaded, any typed name is accepted.
+    else if (pick.mode === 'existing' && repos && !has) add(`${pick.owner} has no repo called ${nm}. Pick one from the list, or switch to New repo.`, 0, 'pick.name')
+  }
+  const d = state.deploy
+  if (!d.mode) add('Choose AWS or GCP.', 1)
+  else {
+    // Only the fields the chosen cloud shows can block.
+    const aws = d.mode === 'aws-docker', region = String(d.region || '').trim(), zone = String(d.zone || '').trim()
+    if (!region) add(aws ? 'Enter an AWS region, such as eu-central-1.' : 'Enter a GCP region, such as asia-southeast1.', 1, 'deploy.region')
+    if (aws && !String(d.awsProfile || '').trim()) add('Pick a profile from the list, or type its name.', 1, 'deploy.awsProfile')
+    if (!aws && !String(d.gcpProject || '').trim()) add('Enter the GCP project id.', 1, 'deploy.gcpProject')
+    if (!aws && !zone) add('Enter a zone, such as asia-southeast1-a.', 1, 'deploy.zone')
+    else if (!aws && region && !zone.startsWith(region + '-')) add(`Pick a zone in ${region}, such as ${region}-b.`, 1, 'deploy.zone')
+    if (aws && !(Number(d.budgetUsd) >= 1)) add('Enter a budget of 1 US dollar or more.', 1, 'deploy.budgetUsd')
+    if (aws && String(d.budgetEmail || '').trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.budgetEmail).trim())) add('Enter an email address, or leave it empty.', 1, 'deploy.budgetEmail')
+  }
+  if (!state.agents.length) add('Pick a role.', 2)
+  const tools = state.agents[0]?.integrations || []
+  if (tools.includes('github') && !state.project.githubOrg.trim()) add('Add the GitHub organisation.', 4, 'project.githubOrg')
+  for (const id of tools) for (const f of toolOf(id)?.fields || []) if (!f.optional && !String(state.agents[0].env[f.env] || '').trim()) add(`Add the ${f.label}${f.hint ? ', ' + f.hint : ''}.`, 4, `agents.0.env.${f.env}`)
+  state.agents.forEach((a, i) => {
+    const np = `agents.${i}.name`
+    if (!a.name) add('Agent name: give it a name.', 2, np)
+    else if (a.name.length < 2 || a.name.length > 31) add(`Agent name: use 2 to 31 characters. This one has ${a.name.length}.`, 2, np)
+    else if (!/^[a-z]/.test(a.name)) add('Agent name: start with a letter.', 2, np)
+    else if (!/^[a-z][a-z0-9-]+$/.test(a.name)) add('Agent name: use only lowercase letters, digits and dashes.', 2, np)
+    if (a.role === 'custom') {
+      const parts = a.mission.match(/<[^>\n]+>/g) || []
+      if (!a.mission.trim()) add('Write what this agent is for, in a few sentences.', 3, `agents.${i}.mission`)
+      if (parts.length) add(`Replace the ${parts.length} part${parts.length > 1 ? 's' : ''} in <…> with your own words. Still to fill: ${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.`, 3, `agents.${i}.mission`)
+      for (const f of ['playbooks', 'guardrails']) {
+        const left = (a[f] || '').match(/<[^>\n]+>/g) || []
+        if (left.length) add(`${f === 'playbooks' ? 'How you work' : 'Guardrails'}: replace the part in <…> with your own words, or delete it.`, 3, `agents.${i}.${f}`)
+      }
+    }
+    if (soulPreview(a).length > SOUL_MAX) add('The instructions are too long. Shorten How you work or Guardrails.', 3)
+    a.tasks.forEach((t, k) => {
+      if (!(t.prompt || '').trim()) { add('Write what this task should do.', 5, `agents.${i}.tasks.${k}.prompt`) }
+    })
+    ;(a.customJobs || []).forEach((j, k) => {
+      if (!j.prompt.trim()) add('Say what the job should do, and when.', 5, `agents.${i}.customJobs.${k}.prompt`)
+    })
+    const on = chatsOn(a)
+    if (!on.length) add('Pick at least one chat platform.', 6)
+    on.forEach(([p, label]) => {
+      const c = a.chats[p], at = `agents.${i}.chats.${p}`
+      if (p === 'telegram' && c.everyone && !c.homeChannel.trim()) add('On Telegram, everyone means everyone in the home group, so name the group.', 6, `${at}.homeChannel`)
+      if (!c.everyone && !c.people.some((x) => x.who.trim())) add(`Name at least one person on ${label}, or let everyone reach it.`, 6, `${at}.people.0.who`)
+    })
+    if (on.length && a.tasks.length && !on.some(([p]) => a.chats[p].homeChannel.trim())) add('Tasks report to the home channel, so set one.', 6, `agents.${i}.chats.${on[0][0]}.homeChannel`)
+  })
+  return p
+}
+
+// Field messages appear once the user leaves a field or presses Continue, and clear as soon as the value is valid.
+const touched = new Set()
+const errorFor = (path) => (problems().find((x) => x.path === path) || {}).text || ''
+function paintError(input) {
+  const path = input.dataset.path, msg = touched.has(path) ? errorFor(path) : ''
+  const id = 'err_' + path.replace(/\W/g, '_')
+  let box = document.getElementById(id)
+  const at = input.closest('.sel, .choices-row') || input
+  const help = at.nextElementSibling?.classList.contains('help') ? at.nextElementSibling : null
+  if (msg && !box) { box = document.createElement('div'); box.className = 'err'; box.id = id; (help || at).after(box) }
+  if (box) box.textContent = msg
+  if (box && !msg) box.remove()
+  input.toggleAttribute('aria-invalid', !!msg)
+  const by = [msg ? id : '', help ? help.id : ''].filter(Boolean).join(' ')
+  if (by) input.setAttribute('aria-describedby', by); else input.removeAttribute('aria-describedby')
+}
+const paintErrors = () => document.querySelectorAll('#view [data-path]').forEach(paintError)
+
+function viewConfirm() {
+  const p = problems(), c = choice(), m = modeOf()
+  const row = (k, v) => v ? `<div class="row"><span class="k">${esc(k)}</span><span>${esc(v)}</span></div>` : ''
+  const edit = (g) => `<button class="edit" data-goto="${g}">Edit</button>`
+  let out = h2('Last look') + (p.length ? '' : '<p class="note">Ready to send. Check the summary below, then press Send to the setup skill.</p>')
+  if (p.length) out += `<div class="sum problems" tabindex="-1"><div class="h"><b>Fix these first</b></div>${p.map((x) => `<button type="button" class="row fix" data-fix="${x.step}" data-fix-path="${esc(x.path || '')}"><span>${esc(x.text)}</span><span class="go">${esc(STEPS[x.step])} →</span></button>`).join('')}</div>`
+  out += `<div class="sum"><div class="h"><b>Project</b>${edit(0)}</div>
+    ${row('Name', c.project.name)}</div>`
+  out += `<div class="sum"><div class="h"><b>Deployment</b>${edit(1)}</div>
+    ${m ? row('Runs on', m.title) : '<div class="none">Not chosen</div>'}${row('Machine', c.deploy.instanceType && `${c.deploy.instanceType}${c.deploy.spot ? ', Spot' : ''}`)}
+    ${row('Region', c.deploy.region)}${row('Budget', c.deploy.budgetUsd && m?.id === 'aws-docker' ? `US$${c.deploy.budgetUsd} a month` : '')}${row('Repository', c.deploy.repoUrl ? `${c.deploy.repoUrl}${c.deploy.createRepo ? ' (new, private; the setup skill creates it)' : ''}` : 'this repo; the setup skill creates the GitHub repo')}</div>`
+  const tl = c.agents[0]?.integrations || []
+  // Settings keyed by their field labels, as the Tools step shows them.
+  const label = (env) => tl.flatMap((id) => toolOf(id)?.fields || []).find((f) => f.env === env)?.label || env
+  out += `<div class="sum"><div class="h"><b>Tools</b>${edit(4)}</div>
+    ${tl.length ? row('Services', tl.map((id) => toolOf(id)?.title || id).join(', ')) + row('GitHub organisation', tl.includes('github') ? c.project.githubOrg : '') + Object.entries(c.agents[0].env).map(([k, v]) => row(label(k), v)).join('') : '<div class="none">None</div>'}</div>`
+  const lines = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean)
+  out += c.agents.map((a, i) => {
+    const raw = state.agents[i], para = raw.mission.trim().split(/\n\s*\n/)[0].replace(/\s+/g, ' ')
+    const edited = (raw.guardrails || '').trim() !== guardrailsOf(raw.role).trim()
+    return `<div class="sum"><div class="h"><b>Agent: ${esc(a.name || i + 1)}</b>${edit(2)}</div>
+    ${row('Role', ROLE_TITLES[raw.role] || raw.role)}</div>
+    <div class="sum"><div class="h"><b>Instructions</b>${edit(3)}</div>
+    ${row('Mission', para.length > 110 ? para.slice(0, 110).trimEnd() + '…' : para || 'not written')}${row('How you work', raw.playbooks.trim() === playbooksOf(raw.role).trim() ? `the ${ROLE_TITLES[raw.role] || raw.role} defaults` : 'edited')}${row('Guardrails', edited ? 'edited' : `the ${ROLE_TITLES[raw.role] || raw.role} defaults`)}</div>
+    <div class="sum"><div class="h"><b>Tasks</b>${edit(5)}</div>
+    ${row('Tasks', [...a.tasks.map((t) => taskTitle(t.preset)), ...(a.customJobs || []).map((j) => j.name || 'custom job')].join(', ') || 'none')}</div>
+    ${chatsOn(raw).map(([p, label]) => { const c = raw.chats[p]; return `<div class="sum"><div class="h"><b>Chat: ${label}</b>${edit(6)}</div>${row('Home', c.homeChannel || 'Not set')}${row('Who can use it', accessText(c, p))}${p === 'slack' ? row('Replies to', c.mentionOnly ? 'Messages that mention it, and direct messages' : `Every message in ${c.freeResponseChannels || c.homeChannel || 'the home channel'}`) : ''}</div>` }).join('')}`
+  }).join('')
+  out += `<div class="sum"><div class="h"><b>What happens next</b></div>
+    <div class="row">The setup skill writes the files, checks every agent renders, shows the Terraform plan and asks before it applies anything.</div></div>`
+  out += `<details class="raw"><summary>Show the answers as JSON</summary><pre>${esc(JSON.stringify(c, null, 2))}</pre></details>`
+  return out
+}
+
+function renderCart() {
+  const li = (k, v) => `<li><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></li>`
+  const rows = []
+  if (state.project.name) rows.push(li('Project', state.project.name))
+  if (repoChoice) rows.push(li('Repo', repoChoice === 'this' ? (found.git?.repo || 'no remote yet') : (state.deploy.repoUrl ? `${state.deploy.createRepo ? 'new' : 'existing'} · ${state.deploy.repoUrl.replace(/^.*443\//, '').replace(/\.git$/, '')}` : 'another repo')))
+  const m = cat && modeOf()
+  if (m) rows.push(li('Runs on', `${m.title}${state.deploy.instanceType ? ' · ' + state.deploy.instanceType : ''}`))
+  state.agents.forEach((a, i) => {
+    if (step < 2 && !a.name) return
+    rows.push(li('Agent', `${a.name || 'unnamed'} · ${ROLE_TITLES[a.role] || a.role} · ${a.tasks.length + (a.customJobs || []).length} task${a.tasks.length + (a.customJobs || []).length === 1 ? '' : 's'}`))
+  })
+  const tl = state.agents[0]?.integrations || []
+  if (step >= 4 && tl.length) rows.push(li('Tools', tl.map((id) => toolOf(id)?.title || id).join(' · ')))
+  $('#cartList').innerHTML = rows.length ? rows.join('') : '<li class="none">Nothing picked yet</li>'
+}
+
+function done(kind, title, body, note = '') {
+  $('#doneIcon').innerHTML = kind === 'ok' ? '<div class="tick">✓</div>' : kind === 'wait' ? '<div class="bar"><i></i></div>' : ''
+  $('#doneTitle').textContent = title; $('#doneBody').textContent = body; $('#doneNote').textContent = note
+  $('#doneRetry').hidden = kind !== 'error'
+  $('#done').classList.add('on')
+  $('#done .modal').focus()
+}
+
+async function send() {
+  done('wait', 'Sending', 'Handing your answers to the setup skill.')
+  try {
+    const r = await fetch('/choice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(choice()) })
+    if (!r.ok) throw Object.assign(new Error('refused'), { status: r.status })
+    try { sessionStorage.removeItem(SAVE_KEY) } catch {}
+    done('ok', 'Sent to Claude Code', 'Go back to Claude Code. It writes the files, shows you the plan and asks before it creates anything.', 'You can close this tab.')
+    $('#linkDot').classList.remove('on'); $('#linkDot').textContent = 'DONE'
+  } catch (err) {
+    done('error', 'Could not send', err.status === 400 ? 'Some answers are missing. Go back to Confirm and fix the list there.'
+      : err.status === 403 ? `This page can only send from the address Claude Code opened. Open http://localhost:${location.port}/ and try again.`
+      : 'The setup server has stopped, so nothing was sent. Your answers are kept. Ask Claude Code to open the form again, then press Send.')
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  const sk = e.target.dataset?.sched
+  if (sk && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); schedOpen.delete(sk); render(); $(`#view [data-sched-edit="${sk}"]`)?.focus(); return }
+  // Role cards are a radio group: arrow keys move and pick, as a click does.
+  const rc = e.target.closest?.('[role="radio"][data-role]')
+  if (rc && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) {
+    e.preventDefault()
+    const all = [...document.querySelectorAll('#view [role="radio"][data-role]')]
+    const next = all[(all.indexOf(rc) + (/Right|Down/.test(e.key) ? 1 : -1) + all.length) % all.length]
+    next.click(); $(`#view [data-role="${next.dataset.role}"]`)?.focus()
+    return
+  }
+  // Typing in a field or pressing a real button inside a card must not toggle the card.
+  if (e.target.closest?.('input,textarea,select,button,a')) return
+  const el = e.target.closest?.('[role="button"]')
+  if (el && (e.key === 'Enter' || e.key === ' ') && el.tagName !== 'BUTTON') { e.preventDefault(); el.click() }
+})
+document.addEventListener('focusout', (e) => {
+  const path = e.target.dataset?.path
+  if (path && e.target.value.trim()) { touched.add(path); paintError(e.target); remember() }
+})
+const SLUG_PATH = /^(project\.name|agents\.\d+\.name)$/
+document.addEventListener('input', (e) => {
+  if (e.target.dataset.pick === 'name') {
+    pick.name = pick.names[pick.mode] = e.target.value.trim(); applyPick(); renderCart(); remember()
+    if (e.target.hasAttribute('aria-invalid')) paintError(e.target)
+    clearStepNote()
+    return
+  }
+  const path = e.target.dataset.path
+  // Names become file, secret and resource names: keep them to lowercase letters, digits and dashes as people type.
+  if (path && SLUG_PATH.test(path)) {
+    const el = e.target, v = el.value, at = el.selectionStart ?? v.length
+    const clean = (x) => x.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '')
+    const next = clean(v).replace(/^[^a-z]+/, '')
+    if (next !== v) { const caret = Math.max(0, clean(v.slice(0, at)).length - (clean(v).length - next.length)); el.value = next; el.setSelectionRange(caret, caret) }
+  }
+  if (path) {
+    set(path, e.target.value); renderCart(); remember()
+    // A message shows on leaving the field; typing only clears one that is showing.
+    if (e.target.hasAttribute('aria-invalid')) paintError(e.target)
+    clearStepNote()
+    const d = state.deploy, gcp = d.mode === 'gcp-docker'
+    if (path === 'deploy.awsProfile') {
+      const p = (found.aws?.profiles || []).find((x) => x.name === e.target.value)
+      if (p?.region) { d.region = p.region; const f = $('#f_deploy_region'); if (f) { f.value = p.region; if (f.hasAttribute('aria-invalid')) paintError(f) } }
+    }
+    if (path === 'deploy.region') {
+      // The zone follows the region, unless it is already one of the region's zones.
+      const r = e.target.value.trim(), z = $('#f_deploy_zone')
+      if (gcp && r && !String(d.zone || '').startsWith(r + '-')) { d.zone = `${r}-b`; if (z) { z.value = d.zone; if (z.hasAttribute('aria-invalid')) paintError(z) } }
+    }
+    if (path === 'deploy.zone' || path === 'deploy.region') { const z = $('#f_deploy_zone'); if (z && touched.has('deploy.zone')) paintError(z) }
+    if (/^agents\.0\.(mission|playbooks|guardrails|style)$/.test(path)) { resetCopy = null; const box = $('#view .resetbox'); if (box) box.innerHTML = resetArea(state.agents[0]) }
+    const m = path.match(/^agents\.(\d+)\.name$/)
+    if (m) {
+      const dn = $(`#f_agents_${m[1]}_displayName`); if (dn) dn.placeholder = e.target.value
+    }
+  }
+  const sched = e.target.dataset.sched
+  if (sched) {
+    // The value is saved through data-path; the When line follows what is typed.
+    const id = sched.split(':')[1], w = e.target.closest('.card')?.querySelector('.when span')
+    if (w) w.innerHTML = `<b>When</b> ${esc(whenText(e.target.value, cat.tasks.find((x) => x.id === id).schedule))}`
+  }
+  if (e.target.closest('.tasks') && e.target.tagName === 'TEXTAREA') fitTextareas()
+})
+// A note at the top of the step goes once nothing it was about is left.
+function clearStepNote() {
+  const note = $('#stepNote')
+  if (note && !problems().some((x) => x.step === step && !x.path)) note.remove()
+}
+// Only dropdowns change what the step shows; re-drawing on a text field's change would drop focus on Tab.
+document.addEventListener('change', (e) => {
+  // The typed name stays; the check says if the new owner has no repo by that name.
+  if (e.target.dataset.pick === 'owner') { pick.owner = e.target.value; applyPick(); render(); return }
+})
+document.addEventListener('change', (e) => { if (e.target.dataset.path && (e.target.tagName === 'SELECT' || e.target.type === 'radio')) { set(e.target.dataset.path, e.target.value); render() } })
+document.addEventListener('click', (e) => {
+  const ta = e.target.closest('[data-tool-access]')
+  if (ta) { const [id, lvl] = ta.dataset.toolAccess.split(':'), a = state.agents[0]; a.writeIntegrations = (a.writeIntegrations || []).filter((x) => x !== id).concat(lvl === 'write' ? [id] : []); render(); return }
+  const pe = e.target.closest('[data-prompt-edit]')
+  if (pe) { const k = pe.dataset.promptEdit; promptOpen.has(k) ? promptOpen.delete(k) : promptOpen.add(k); render(); if (promptOpen.has(k)) $(`#view [id="prompt_${k}"]`)?.focus({ preventScroll: true }); return }
+  const se = e.target.closest('[data-sched-edit]')
+  if (se) { const k = se.dataset.schedEdit; schedOpen.has(k) ? schedOpen.delete(k) : schedOpen.add(k); render(); if (schedOpen.has(k)) document.getElementById('sched_' + k)?.focus(); return }
+  if (e.target.closest('.sched')) return
+  const sw = e.target.closest('[data-repo-switch]')
+  if (sw) {
+    repoChoice = sw.dataset.repoSwitch
+    if (repoChoice === 'other' && !gh?.error) state.deploy.repoUrl = ''
+    applyPick(); render()
+    if (repoChoice === 'other') loadGithub()
+    return
+  }
+  const pm = e.target.closest('[data-pick-mode]')
+  if (pm) {
+    // Each mode keeps its own typed name.
+    pick.names[pick.mode] = pick.name
+    pick.mode = pm.dataset.pickMode
+    pick.name = pick.names[pick.mode] || (pick.mode === 'new' ? `${state.project.name || 'team'}-agents` : '')
+    applyPick(); render(); return
+  }
+  const c = e.target.closest('.card')
+
+  if (c?.dataset.mode) { if (state.deploy.mode !== c.dataset.mode) { Object.assign(state.deploy, { mode: c.dataset.mode, instanceType: '', region: '', zone: '' }) } render(); return }
+  if (c?.dataset.role) {
+    const role = c.dataset.role, old = state.agents[0]
+    if (old?.role === role) { if (roleAsk) { roleAsk = null; render() } return }
+    // Edited instructions are not replaced without a yes.
+    if (old && instrEdited(old)) { roleAsk = role; render(); return }
+    switchRole(role); render(); return
+  }
+  if (e.target.closest('[data-role-keep]')) { const r = state.agents[0].role; roleAsk = null; render(); $(`#view [data-role="${r}"]`)?.focus(); return }
+  const rsw = e.target.closest('[data-role-switch]')
+  if (rsw) { const r = rsw.dataset.roleSwitch; roleAsk = null; switchRole(r); render(); $(`#view [data-role="${r}"]`)?.focus(); return }
+
+  const tc = e.target.closest('[data-tool-card]')
+  if (tc && !e.target.closest('.tset')) {
+    const a = state.agents[0], id = tc.dataset.toolCard
+    if (requiredTools(a.role).includes(id)) return
+    a.integrations = a.integrations.includes(id) ? a.integrations.filter((x) => x !== id) : [...a.integrations, id]
+    render(); return
+  }
+  if (c?.dataset.task) {
+    const [i, id] = c.dataset.task.split(':'); const a = state.agents[i]
+    a.tasks = a.tasks.find((x) => x.preset === id) ? a.tasks.filter((x) => x.preset !== id) : [...a.tasks, taskFor(a.role, id)]
+    render(); return
+  }
+  const it = e.target.closest('[data-instr-tab]')
+  if (it) {
+    // Each part is a page of its own, so browser Back returns to What it does.
+    const id = it.dataset.instrTab, url = id === 'mission' ? slugOf(step) : `${slugOf(step)}/${id}`
+    if (instrTab === 'mission' && id !== 'mission') history.pushState(null, '', url); else history.replaceState(null, '', url)
+    instrTab = id; render(); return
+  }
+  // Chat step: platforms, who can reach it, the people list and mention-only.
+  const co = e.target.closest('[data-chat-open]')
+  if (co) { const k = co.dataset.chatOpen; chatOpen.has(k) ? chatOpen.delete(k) : chatOpen.add(k); render(); return }
+  const ca = e.target.closest('[data-chat-add], [data-chat-remove]')
+  if (ca) {
+    const adding = 'chatAdd' in ca.dataset, [i, p] = (ca.dataset.chatAdd || ca.dataset.chatRemove).split(':')
+    state.agents[i].chats[p].on = adding; adding ? chatOpen.add(`${i}:${p}`) : chatOpen.delete(`${i}:${p}`); remember(); render()
+    ;(adding ? $(`#view [id="f_agents_${i}_chats_${p}_homeChannel"]`) : $('#view [data-chat-add]'))?.focus(); return
+  }
+  const ev = e.target.closest('[data-everyone]')
+  if (ev) { const [i, p, v] = ev.dataset.everyone.split(':'); state.agents[i].chats[p].everyone = v === '1'; remember(); render(); return }
+  const pa = e.target.closest('[data-person-add]')
+  if (pa) { const [i, p] = pa.dataset.personAdd.split(':'); const ps = state.agents[i].chats[p].people; ps.push({ who: '', admin: false }); remember(); render(); document.querySelector(`[data-path="agents.${i}.chats.${p}.people.${ps.length - 1}.who"]`)?.focus(); return }
+  const pr = e.target.closest('[data-person-remove]')
+  if (pr) { const [i, p, k] = pr.dataset.personRemove.split(':'); state.agents[i].chats[p].people.splice(Number(k), 1); remember(); render(); return }
+  const ad = e.target.closest('[data-admin]')
+  if (ad) { const [i, p, k] = ad.dataset.admin.split(':'); state.agents[i].chats[p].people[k].admin = ad.checked; remember(); renderCart(); return }
+  const mo = e.target.closest('[data-mention-only]')
+  if (mo) { state.agents[mo.dataset.mentionOnly].chats.slack.mentionOnly = mo.checked; remember(); render(); return }
+  const ja = e.target.closest('[data-job-add]')
+  if (ja) { const a = state.agents[Number(ja.dataset.jobAdd)]; (a.customJobs ||= []).push({ name: '', schedule: '', prompt: '' }); render(); return }
+  const jr = e.target.closest('[data-job-remove]')
+  if (jr) { const [i, k] = jr.dataset.jobRemove.split(':').map(Number); state.agents[i].customJobs.splice(k, 1); render(); return }
+  const go = e.target.closest('[data-goto]')
+  if (go && (go.dataset.state !== 'todo' || go.classList.contains('edit'))) { step = Number(go.dataset.goto); render(); window.scrollTo(0, 0); return }
+  const rs = e.target.closest('[data-reset]')
+  if (rs) {
+    const a = state.agents[Number(rs.dataset.reset)], f = RESET_FIELD[instrTab]
+    resetCopy = { field: f, value: a[f] }
+    a[f] = partDefault(a, f)
+    render(); $('#view [data-reset-undo]')?.focus(); return
+  }
+  const ru = e.target.closest('[data-reset-undo]')
+  if (ru && resetCopy) { state.agents[Number(ru.dataset.resetUndo)][resetCopy.field] = resetCopy.value; resetCopy = null; render(); return }
+  if (e.target.id === 'backBtn') { step = Math.max(0, step - 1); render(); window.scrollTo(0, 0); return }
+  if (e.target.id === 'nextBtn') {
+    if (step < STEPS.length - 1) { if (!stepCheck()) return; step = reached === STEPS.length - 1 ? reached : step + 1; render(); window.scrollTo(0, 0); return }
+    const p = problems()
+    if (!p.length) { send(); return }
+    const box = $('.problems'); box.scrollIntoView({ block: 'center' }); box.focus(); box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash')
+    return
+  }
+  const fix = e.target.closest('[data-fix]')
+  if (fix) { jumpTo(Number(fix.dataset.fix), fix.dataset.fixPath); return }
+  if (e.target.id === 'doneRetry') { $('#done').classList.remove('on') }
+})
+
+;(async () => {
+  // One request: the server ran every check before it started listening.
+  const start = await (await fetch('/start.json')).json()
+  cat = start.catalog; found = start.detect.error ? {} : start.detect
+  gh = start.github; ghRepos = start.repos
+  const pre = start.prefill
+  let saved = null
+  try { saved = JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null') } catch {}
+  if (saved?.state?.agents) {
+    // A refresh: the answers in this tab win over the prefill and the scan.
+    Object.assign(state, saved.state); Object.assign(pick, saved.pick || {}); pick.names ||= { existing: '', new: '' }
+    repoChoice = saved.repoChoice; instrTab = saved.instrTab || instrTab
+    ;(saved.touched || []).forEach((x) => touched.add(x))
+    const { i, tab } = fromHash()
+    step = i >= 0 ? i : saved.step || 0
+    if (i === 3) instrTab = tab || 'mission'
+    reached = Math.max(saved.reached || 0, step)
+    state.agents.forEach(upgradeAgent)
+    const dot = $('#linkDot'); dot.hidden = false; dot.classList.add('on'); dot.textContent = 'LINKED TO CLAUDE'
+    render(); return
+  }
+  if (pre) {
+    // Merge section by section, so a partial prefill keeps the defaults it does not mention.
+    for (const k of ['project', 'deploy']) if (pre[k]) state[k] = { ...state[k], ...pre[k] }
+    if (pre.agents) state.agents = pre.agents.slice(0, 1).map((a) => { const b = { ...newAgent(a.role), ...a }; if (!b.mission) b.mission = roleOf(b.role).mission; if (!b.playbooks) b.playbooks = playbooksOf(b.role); upgradeAgent(b); if (!b.style) b.style = styleOf(b.role); return b })
+  }
+  if (!state.project.name && found.project && !["vstack-template-agent", "astack", "astack-template-base"].includes(found.project)) state.project.name = found.project
+  if (!state.project.githubOrg && found.git?.githubOrg) state.project.githubOrg = found.git.githubOrg
+  if (!state.deploy.mode) state.deploy.mode = detectedMode()
+  if (state.deploy.repoUrl) repoChoice = state.deploy.repoUrl === found.git?.repoUrl ? 'this' : 'other'
+  if (repoChoice === 'other') {
+    const m = state.deploy.repoUrl.match(/github\.com[:/]+(?:443\/)?([^/]+)\/([^/]+?)(?:\.git)?$/)
+    if (m) { pick.owner = m[1]; pick.name = m[2]; pick.mode = state.deploy.createRepo ? 'new' : 'existing' }
+    loadGithub()
+  }
+  else if (found.git?.repoUrl) { repoChoice = 'this'; state.deploy.repoUrl = found.git.repoUrl }
+  if (!state.deploy.mode && cat.modes.length === 1) state.deploy.mode = cat.modes[0].id
+  const dot = $('#linkDot'); dot.hidden = false; dot.classList.add('on'); dot.textContent = 'LINKED TO CLAUDE'
+  render()
+})()
+// A thin line under the step bar once it is pinned, so it reads as separate from the content under it.
+addEventListener('scroll', () => { const h = document.querySelector('.stephdr'); if (h) h.classList.toggle('stuck', scrollY > 0 && h.getBoundingClientRect().top <= 46.5) }, { passive: true })
+</script>
+</body>
+</html>

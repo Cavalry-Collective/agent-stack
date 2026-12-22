@@ -1,0 +1,45 @@
+{
+  "name": "astack",
+  "version": "0.1.0",
+  "description": "Set up a team of Hermes agents in minutes with opinionated defaults. Start: choose a role, such as Developer or SRE, and a local form fills in each agent's instructions, tools, scheduled tasks and chat settings. Codex creates your agents repo from astack-template-base, writes the files, checks they render, provisions one small AWS or GCP VM after you approve the Terraform plan, and guides you through secrets and model sign-in until the agents answer.",
+  "author": {
+    "name": "Cavalry Collective",
+    "email": "adam@cavalry.sg",
+    "url": "https://cavalry.sg"
+  },
+  "homepage": "https://github.com/Cavalry-Collective/agent-stack",
+  "repository": "https://github.com/Cavalry-Collective/agent-stack",
+  "license": "MIT",
+  "keywords": [
+    "ai-agents",
+    "agents",
+    "hermes",
+    "hermes-agent",
+    "slack-bot",
+    "sre",
+    "devops",
+    "terraform",
+    "aws",
+    "gcp",
+    "gitops",
+    "setup"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Agent Stack",
+    "shortDescription": "Set up a team of agents in minutes.",
+    "longDescription": "Agent Stack sets up a team of Hermes agents with opinionated defaults. Choose a role, keep or change its defaults in a local form, and Codex writes the files and deploys the agents to one small VM.",
+    "developerName": "Cavalry Collective",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/Cavalry-Collective/agent-stack",
+    "defaultPrompt": [
+      "Set up a developer agent that watches Sentry and opens pull requests.",
+      "Add an SRE agent to my agents repo.",
+      "Change the schedule of my agent's daily audit."
+    ]
+  }
+}

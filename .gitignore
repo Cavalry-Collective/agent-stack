@@ -1,0 +1,6 @@
+# Per-machine state from Visual Stack tools (review rounds, bridge files).
+**/.vstack/local/
+# The demo recorder's playwright install.
+node_modules/
+package-lock.json
+.DS_Store
