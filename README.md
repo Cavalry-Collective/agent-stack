@@ -51,7 +51,7 @@ Then run Start:
 $astack:start
 ```
 
-<sup>1</sup> Codex support is experimental. Codex has no background monitor that wakes the agent when the form is sent, so ask it to continue once you press Send.
+<sup>1</sup> Codex support is experimental. Ask for native monitoring and trust the Agent Stack Interrupt and SessionEnd hooks to resume the same chat when you press Send. If monitoring is unavailable, ask Codex to continue after sending the form.
 
 ## Requirements
 

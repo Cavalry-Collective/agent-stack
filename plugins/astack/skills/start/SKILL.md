@@ -54,11 +54,21 @@ The server exits at once if `REPO` is not a copy of the template, or if its
 error, tell the user to update the plugin (`/plugin update astack`) or merge the
 template's latest release into `REPO`.
 
-Start it with `run_in_background: true` and tell the user to open
-http://localhost:7798/. The form has eight steps: project, deployment, agent,
-instructions, tools, tasks, chat, confirm. The chat step
-sets each agent's platform and home channel, and optionally who can reach it. On
-send it writes `setup/choice.json` and exits; that exit re-invokes you.
+In Claude Code, start the server with `run_in_background: true`. On Send,
+it writes `setup/choice.json` and exits, which re-invokes you.
+
+In Codex, the owner can opt into native monitoring for this local setup form.
+Start the same command with `--codex-monitor` in a persistent shell from the
+chat's project directory. Pass `--repo "$REPO"` as shown above. The Codex
+Interrupt and SessionEnd hooks for Agent Stack must be trusted. Wait for
+`Native setup monitor linked` before telling the user the chat can resume
+automatically. When the chat receives `astack.setup_answers`, read the saved
+answers from `$REPO/setup/choice.json` and continue at the answer checks below.
+If monitoring is unavailable, ask the user to tell Codex to continue after Send.
+
+Open http://localhost:7798/. The form has eight steps: project, deployment,
+agent, instructions, tools, tasks, chat, confirm. The chat step sets the agent's
+platform, home channel and who can reach it.
 
 The form sets up one agent. On the agent step the user picks its role
 (Product Assistant, Developer, SRE or Custom) and gets that role's defaults. To add

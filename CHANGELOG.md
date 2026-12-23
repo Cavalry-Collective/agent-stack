@@ -8,6 +8,10 @@ The version in `plugins/astack/.claude-plugin/plugin.json` is what your host
 compares against to decide an update is available. See the release checklist in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+## 0.2.0 — 2026-12-23
+
+- The local setup form can wake the Codex chat that opened it when you send your answers. Enable native monitoring and trust the Agent Stack lifecycle hooks to use it.
+
 ## 0.1.0 — 2026-12-23
 
 The first release.
