@@ -2,7 +2,7 @@
 /*
  * Serve the agent setup form, take one answer, write it, exit.
  *
- *   node server.mjs --repo <agents repo> [--port 7798] [--out <repo>/setup/choice.json] [--prefill <json>]
+ *   node server.mjs --repo <agents repo> [--port 7798] [--out <repo>/setup/choice.json] [--prefill <json>] [--codex-monitor]
  *
  * --repo is a repo made from astack-template-base (default: the current
  * directory). The form ships here, in the plugin; the files it writes come from
@@ -24,6 +24,7 @@ import path from 'node:path'
 import http from 'node:http'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { armSetupMonitor } from './codex-monitor.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -70,6 +71,18 @@ const send = (res, code, type, body) => {
   res.end(body)
 }
 
+let monitor
+if (argv.includes('--codex-monitor')) {
+  try {
+    monitor = await armSetupMonitor()
+    process.on('exit', monitor.disarm)
+    console.log('Native setup monitor linked to this Codex chat.')
+  } catch (error) {
+    console.log(`Native setup monitor unavailable: ${error.message} Ask Codex to continue after Send.`)
+  }
+}
+let submitted = false
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')
   if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
@@ -87,17 +100,32 @@ const server = http.createServer((req, res) => {
     let body = ''
     req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy() })
     req.on('end', () => {
+      if (submitted) return send(res, 409, 'text/plain', 'answers already saved')
       let choice
       try { choice = JSON.parse(body) } catch { return send(res, 400, 'text/plain', 'not JSON') }
       if (!choice?.project?.name || !Array.isArray(choice.agents) || !choice.agents.length) {
         return send(res, 400, 'text/plain', 'project name and at least one agent are required')
       }
       choice.schema = SCHEMA
-      fs.mkdirSync(path.dirname(OUT), { recursive: true })
-      fs.writeFileSync(OUT, JSON.stringify(choice, null, 2) + '\n')
+      try {
+        fs.mkdirSync(path.dirname(OUT), { recursive: true })
+        fs.writeFileSync(OUT, JSON.stringify(choice, null, 2) + '\n')
+      } catch (error) {
+        console.error(`Could not save setup answers: ${error.message}`)
+        return send(res, 500, 'text/plain', 'could not save setup answers')
+      }
+      submitted = true
       send(res, 200, 'application/json', JSON.stringify({ ok: true, path: OUT }))
       console.log(`wrote ${OUT}`)
-      setTimeout(() => process.exit(0), 200)
+      if (!monitor) {
+        setTimeout(() => process.exit(0), 200)
+        return
+      }
+      monitor.notify().then(notified => {
+        if (!notified) console.log('Setup answers saved. Ask Codex to continue.')
+      }).catch(error => {
+        console.log(`Setup answers saved. Codex notification failed: ${error.message}`)
+      }).finally(() => server.close())
     })
     return
   }
@@ -106,3 +134,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, '127.0.0.1', () => console.log(`checks done in ${((Date.now() - t0) / 1000).toFixed(1)}s\nagent setup form: http://localhost:${PORT}/`))
 process.on('SIGINT', () => process.exit(1))
+
+process.on('SIGTERM', () => process.exit(1))

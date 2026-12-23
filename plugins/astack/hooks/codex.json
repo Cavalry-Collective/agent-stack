@@ -1,0 +1,27 @@
+{
+  "description": "Disarm Agent Stack setup monitoring when the owning Codex chat stops.",
+  "hooks": {
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/codex-lifecycle.mjs\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/codex-lifecycle.mjs\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
