@@ -9,6 +9,6 @@ try {
   }
 } catch (error) {
   if (!['ENOENT', 'ENOTDIR'].includes(error.code)) {
-    console.error(`Agent Stack could not disarm setup monitoring: ${error.message}`)
+    console.error('Agent Stack could not disarm setup monitoring.')
   }
 }

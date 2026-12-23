@@ -77,8 +77,8 @@ if (argv.includes('--codex-monitor')) {
     monitor = await armSetupMonitor()
     process.on('exit', monitor.disarm)
     console.log('Native setup monitor linked to this Codex chat.')
-  } catch (error) {
-    console.log(`Native setup monitor unavailable: ${error.message} Ask Codex to continue after Send.`)
+  } catch {
+    console.log('Native setup monitor unavailable. Trust the Agent Stack hooks in a supported local Codex chat, or ask Codex to continue after Send.')
   }
 }
 let submitted = false
@@ -110,8 +110,8 @@ const server = http.createServer((req, res) => {
       try {
         fs.mkdirSync(path.dirname(OUT), { recursive: true })
         fs.writeFileSync(OUT, JSON.stringify(choice, null, 2) + '\n')
-      } catch (error) {
-        console.error(`Could not save setup answers: ${error.message}`)
+      } catch {
+        console.error('Could not save setup answers.')
         return send(res, 500, 'text/plain', 'could not save setup answers')
       }
       submitted = true
@@ -123,8 +123,8 @@ const server = http.createServer((req, res) => {
       }
       monitor.notify().then(notified => {
         if (!notified) console.log('Setup answers saved. Ask Codex to continue.')
-      }).catch(error => {
-        console.log(`Setup answers saved. Codex notification failed: ${error.message}`)
+      }).catch(() => {
+        console.log('Setup answers saved. Codex notification failed. Ask Codex to continue.')
       }).finally(() => server.close())
     })
     return
