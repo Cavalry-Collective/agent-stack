@@ -21,13 +21,15 @@ Start creates your agents repo from [astack-template-base](https://github.com/Ca
 
 ## Get started
 
+Install Agent Stack (`astack`) from the Cavalry Collective marketplace hosted in the [Visual Stack repository](https://github.com/Cavalry-Collective/visual-stack). Agent Stack and Visual Stack are separate plugins in this marketplace.
+
 ### Claude Code
 
-Install in Claude Code:
+Add the marketplace and install Agent Stack in Claude Code. If you already have the marketplace, run `/plugin marketplace update cavalry-collective` in place of the first command.
 
 ```text
-/plugin marketplace add Cavalry-Collective/agent-stack
-/plugin install astack@agent-stack
+/plugin marketplace add Cavalry-Collective/visual-stack
+/plugin install astack@cavalry-collective
 ```
 
 Then run Start in an empty folder, or in an agents repo you already have:
@@ -38,11 +40,11 @@ Then run Start in an empty folder, or in an agents repo you already have:
 
 ### Codex<sup>1</sup>
 
-Install in your terminal:
+Add the marketplace and install Agent Stack in your terminal. If you already have the marketplace, run `codex plugin marketplace upgrade cavalry-collective` in place of the first command.
 
 ```text
-codex plugin marketplace add Cavalry-Collective/agent-stack
-codex plugin add astack@agent-stack
+codex plugin marketplace add Cavalry-Collective/visual-stack
+codex plugin add astack@cavalry-collective
 ```
 
 Then run Start:
@@ -52,6 +54,10 @@ $astack:start
 ```
 
 <sup>1</sup> Codex support is experimental. Ask for native monitoring and trust the Agent Stack Interrupt and SessionEnd hooks to resume the same chat when you press Send. If monitoring is unavailable, ask Codex to continue after sending the form.
+
+### Standalone marketplace
+
+You can also add `Cavalry-Collective/agent-stack` as the marketplace and install `astack@agent-stack` using the commands for your host above.
 
 ## Requirements
 
